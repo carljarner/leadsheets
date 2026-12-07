@@ -11,7 +11,11 @@ Carl's repos (web-1, deploys, the repos that depend on this one) is in
 ## Stack
 
 - FastAPI + Jinja templates + plain JS, no build step, no bundler. Python
-  3.12 (Dockerfile), dependencies pinned in `requirements.txt`.
+  3.12 (Dockerfile), dependencies pinned in `requirements.txt`. Starlette is
+  pinned too, though FastAPI pulls it in, so a rebuild can't change it
+  quietly. Check for known holes with `uvx pip-audit -r requirements.txt`;
+  after an update, compare what the old and new versions answer, run
+  `/verify`, and import/refresh a sheet from a local James Band.
 - No test suite and no linter. A change is checked by running the app and
   loading its pages in headless Chromium (`/verify`); console errors and
   `pageerror` events are the main regression signal.
