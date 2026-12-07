@@ -1,0 +1,67 @@
+---
+paths:
+  - "static/leadsheet-editor.js"
+  - "static/style.css"
+  - "static/fonts/**"
+  - "templates/_leadsheet_editor_body.html"
+  - "templates/sheet.html"
+  - "templates/draft.html"
+---
+
+# The editor (`static/leadsheet-editor.js`)
+
+One IIFE (~6000 lines) that draws a sheet as SVG and edits it. Used by
+`sheet.html` (an archive sheet, a viewer's draft, a share link's chart),
+`draft.html` (the user's own sheets, `/draft#<id>`), off screen by the
+setlist pages for PDFs, and **copied unchanged into MatRevy**
+(`vendor/leadsheets/`). README → "Embedding the editor" is that contract.
+
+- **Config** comes from `window.LEADSHEET_CONFIG`, merged over defaults at
+  the top: `canEdit`, `canCopy` (Customize), `canMove` (the admin's
+  "Saved in" box), `canDelete`, `storage`, `saveUrl`, `deleteUrl`,
+  `afterDeleteUrl`, `fontBase`, `arrangementFiles` (for the delete
+  question). The sheet itself is `initialSheet`, its id `leadsheetId`.
+- **`storage`**: `'server'` POSTs the model to `saveUrl` (archive),
+  `'local'` saves through `window.leadsheetStore` (user-store.js: browser,
+  or server for the admin), `'host'` awaits `config.save(model)` →
+  `{ok, message}` (MatRevy). Any new save path must work in all three, or be
+  skipped when `storage === 'host'`.
+- **Model**: `{id, title, artist, key, elements[], lyrics_url, youtube_url,
+  spotify_url}`, plus `based_on {id, title, source}` and `version_name` on a
+  user's version. The server keeps only these fields for the archive
+  (`sheets._clean_doc`), so a new top-level field needs adding there too,
+  or it's silently dropped on save.
+- **Elements** (`buildElement`): `title`, `row` (bars, optional
+  `chordsPerBar` + flat `chords[]`, `repeatStart/End`), `chordText`, `text`,
+  `repeat`, `volta`, `hairpin`, `arrow`, `glyph`, `timesig`, `keysig`,
+  `rhythmbar`, `notestaff`. Coordinates are page units on a fixed A4 page
+  (`PAGE_W` 794 × `PAGE_H` 1123 at 96 dpi). Stored sheets depend on
+  `PAGE_W`, `PAGE_MARGIN`, `BAR_UNIT` and `PAGE_TOP_PAD`: changing them moves
+  every saved sheet (and James Band's copy draws them too).
+- **Rendering is immediate-mode**: every change re-renders the whole SVG from
+  `model`. No retained DOM state to keep in sync; UI-only state
+  (`selectedIds`, `activeSlot`, `marquee`, `transposeState`) is never saved.
+- **Glyph codepoints** (`NOTE_CODES`, `REST_CODES`, `CLEF_CODES`, …) and the
+  notehead widths were checked against `fonts/MuseJazz.otf`. Don't swap in
+  "standard" SMuFL codepoints without checking the font.
+- **Chords are stored as written in the sheet's key.** Transposition is
+  display-only (`transposeState`, `?key=E` on open); `storeChord()`
+  transposes typed text back before storing. MuseScore's `t`/`^` shorthand
+  becomes a plain `△` in storage (`chordTriangle`).
+- **Modes**: Practice (default; transpose, links, print, PDF) and Edit
+  (`?mode=edit`, only with `canEdit`). Screens under 1200 px are always
+  Practice; under 700 px get the phone layout.
+- **Undo/redo**: whole-model snapshots (`pageHistory`, 30 steps), a step
+  closes when edits pause. The staff editor has its own undo. Cmd+S saves.
+- **PDF**: the SVG is cloned with computed styles inlined, rendered to a JPEG
+  per page and wrapped by the editor's own `jpegsToPdf` (no PDF library).
+  `print` uses the print stylesheet instead.
+- **Bundle mode**: with `window.LEADSHEET_BUNDLE_PAGE` set (the setlist
+  pages' `_setlist_pdf.html`, MatRevy's hidden iframe) the script only
+  exposes `window.buildLeadSheetBundle(plan, onProgress)` →
+  `{pages:[{sheet, semitones, flats}], sets, subtitle, filename}` → a PDF
+  `File`. MatRevy calls it too, so keep the signature.
+- **"Saved in" box** (admin): a draft moves into the archive one way only; a
+  version of an archive sheet replaces its original; the draft's
+  arrangements follow it (`POST /arrangements/<draft>/move` before the
+  draft is deleted).

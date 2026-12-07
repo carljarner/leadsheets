@@ -1,0 +1,129 @@
+# leadsheets.dk
+
+A lead sheet editor and setlist tool at leadsheets.dk, split out of the
+James Band intern app. The tool is public with no login; the admin's archive
+of sheets is private. README.md describes what each page does for a person;
+this file holds the internals. Per-area detail is in `.claude/rules/`, which
+loads when you touch the matching files. The shared context for all of
+Carl's repos (web-1, deploys, the repos that depend on this one) is in
+`../CLAUDE.md`.
+
+## Stack
+
+- FastAPI + Jinja templates + plain JS, no build step, no bundler. Python
+  3.12 (Dockerfile), dependencies pinned in `requirements.txt`.
+- No test suite and no linter. A change is checked by running the app and
+  loading its pages in headless Chromium (`/verify`); console errors and
+  `pageerror` events are the main regression signal.
+- Runs on web-1 under Coolify from the `Dockerfile`, port 10000.
+
+## Rules that always apply
+
+- **Two other repos depend on this one. Check both before changing:**
+  - **The read API** (`/api/sheets`, `/api/sheets/{id}`) is read by James
+    Band's `intern/leadsheets_remote.py`. Don't change its shape.
+  - **The editor files** (`static/leadsheet-editor.js`, `static/style.css`,
+    `static/fonts/`, `templates/_leadsheet_editor_body.html`) are copied
+    unchanged into MatRevy by its `scripts/sync-leadsheets.sh`. README →
+    "Embedding the editor" is the contract. Keep the editor host-agnostic:
+    fonts via `config.fontBase`, saves via `config.storage`, nothing in
+    `_leadsheet_editor_body.html` but plain HTML and Jinja `{# #}` comments.
+    After a change there, MatRevy needs the sync script run (a separate
+    commit in MatRevy).
+- **Ids are slugs (`sheets.ID_RE`), and that regex is the only path guard**
+  for `leadsheets/`, `users/` and `arrangements/` on disk. Never relax it.
+  Archive ids match James Band's, so never rename an existing sheet's id.
+- **The archive is invisible to the public:** a visitor gets 404 (not 403)
+  for any archive or arrangements URL, so nobody can tell what exists. Only
+  writes answer 403. All access is checked on the server (`can_view`,
+  `require_admin`), never only in the page.
+- **JSON into a page goes through `_json()`** (escapes `</`) and then
+  `|safe`. Never put user text through `innerHTML`; build with
+  `createElement`/`textContent`. (`innerHTML` only ever holds fixed markup.)
+- **Static URLs carry `?v={{ static_version }}`.** Versioned files are cached
+  for a year, and the hash of `static/` changes the URL on deploy. A new
+  `<script>`/`<link>` without it will be served stale.
+- UI text is English. No em or en dashes in anything the site shows (see
+  `../CLAUDE.md`).
+- Commit messages: `Lead Sheets: <what changed for the user>`.
+
+## Where to look
+
+| Area | Files | Rule file |
+| --- | --- | --- |
+| Routes, roles, archive pages, read API | `app.py`, `sheets.py`, `data_store.py`, `templates/base.html`, `sheets.html`, `sheet.html`, `login.html` | `server.md` |
+| The editor (drawing, editing, Practice mode, PDFs, bundle mode) | `static/leadsheet-editor.js`, `templates/_leadsheet_editor_body.html`, `sheet.html`, `draft.html`, `static/style.css` | `editor.md` |
+| The user's own sheets and setlists (browser or server) | `static/user-store.js`, `user_store.py`, `/me/*` in `app.py` | `user-store.md` |
+| Setlists, gig pages, share links, setlist PDF | `templates/setlists.html`, `setlist.html`, `setlist_view.html`, `_setlist_pdf.html`, `static/setlist-pdf.js`, `shares.py` | `setlists.md` |
+| Arrangements (sheet music per sheet) | `arrangements.py`, `static/arrangements.js`, `templates/arrangements.html` | `arrangements.md` |
+| Chord and key helpers | `chords.py` (only `slugify` is used now) | none |
+
+## Hosting & data flow
+
+- Coolify app from this repo's `Dockerfile` (uvicorn on port 10000 with
+  proxy headers). Domains `leadsheets.dk` and `www.leadsheets.dk`. Push to
+  `main` deploys. README → "Going live" has the one-time setup.
+- Data: `/srv/leadsheets/data` on web-1, mounted at `/data` (`DATA_DIR`).
+  Everything is flat JSON written atomically by `data_store.py` (temp file +
+  rename):
+  - `leadsheets/<id>.json`: the archive, one sheet each.
+  - `users/admin/{sheets,setlists}/<id>.json`: the admin's own drafts,
+    versions and setlists.
+  - `arrangements/<sheet_id>/index.json` + `<file_id>.<ext>`.
+  - `shares.json`: share-link tokens.
+- Env vars (all in Coolify): `ADMIN_PASSWORD`, `VIEWER_PASSWORD` (optional),
+  `SESSION_SECRET`, `API_TOKEN` (one per consumer; James Band holds one),
+  `DATA_DIR=/data`, `SECURE_COOKIES=1`. Password and token vars are
+  comma-separated lists.
+- Local development (port 10001, so it can run beside James Band on 10000):
+  ```bash
+  rsync -a web-1:/srv/leadsheets/data/ data/      # optional: real data
+  python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+  ADMIN_PASSWORD=a VIEWER_PASSWORD=v SESSION_SECRET=s API_TOKEN=t \
+    .venv/bin/uvicorn app:app --reload --port 10001
+  ```
+
+## Access
+
+| Who | How | Sees | Writes |
+| --- | --- | --- | --- |
+| Visitor | nothing | the editor, their own sheets and setlists (in their browser) | only their browser |
+| Viewer | `VIEWER_PASSWORD` at `/login` | + the archive, the admin's drafts (`/drafts/{id}`), Arrangements, all read-only, Practice mode only | only their browser |
+| Admin | `ADMIN_PASSWORD` at `/login` | everything | the archive, own sheets/setlists on the server, Arrangements, share links |
+| Share link | `/gig/<token>` | one setlist, its charts and their Arrangements files | nothing |
+| Another site | `Authorization: Bearer <API_TOKEN>` | `/api/sheets`, `/api/sheets/{id}` | nothing |
+
+`/login` is linked from nowhere and sent with `noindex`. Sessions last 90
+days (Starlette signed cookie). Roles live in `request.session["role"]`.
+
+## Shared UI
+
+- Design tokens are the `:root` variables at the top of `static/style.css`
+  (dark: `--bg`, `--surface`, `--accent` red, `--accent-2` teal). Headings in
+  Bebas Neue, body in Inter (Google Fonts, from `base.html`). The sheet
+  itself is always light "paper" and uses the MuseJazz fonts.
+- Reuse `.btn-small`, the round drawn `+` buttons, `.page-tabs`, the modal
+  and confirm styles already in `style.css` rather than adding new ones.
+- `style.css` is global and also styles MatRevy's copy of the editor, so
+  scope new rules for app pages to their own classes.
+
+## Adding a page or feature
+
+1. Route in `app.py`, with its access check (404 for the archive's secrets,
+   403 for writes); template extending `base.html`.
+2. A tab goes in `base.html`'s `main-nav`.
+3. Data in its own module through `data_store.save_json`, ids checked with
+   `ID_RE` (or a stricter regex).
+4. Add a rule file in `.claude/rules/` and a row to "Where to look", and
+   describe it for people in README.md.
+
+## Known issues
+
+- `chords.py` still holds James Band's chord parser and key helpers; only
+  `slugify` is used. The JS has its own copies (`setlist-pdf.js` mirrors
+  `read_key` and the key spellings).
+- Visitors' sheets are only in their browser; Safari drops them after 7 days
+  without a visit. Export backup / Import is the answer for now. Friend
+  accounts (per-user folders under `users/`) are planned; records already
+  carry random ids and `updated_at` so the upload can merge.
+- Last save wins everywhere; there is no conflict detection.

@@ -1,0 +1,65 @@
+---
+name: verify
+description: How to run and verify leadsheets.dk locally (uvicorn + headless Chromium)
+---
+
+# Verifying Lead Sheets changes
+
+No test suite. Verification = run the app and drive its pages in headless
+Chromium, collecting console errors and `pageerror` events.
+
+## Run
+
+```bash
+# from the repo root; background it
+ADMIN_PASSWORD=a VIEWER_PASSWORD=v SESSION_SECRET=s API_TOKEN=t \
+  .venv/bin/uvicorn app:app --port 10001
+```
+
+- No `.venv`? `python3 -m venv .venv && .venv/bin/pip install -r requirements.txt`.
+- Data is `./data` (gitignored). For real sheets first run
+  `rsync -a web-1:/srv/leadsheets/data/ data/`. Local saves only touch
+  `./data`, never the live site.
+- Stop it afterwards (`pkill -f 'uvicorn app:app --port 10001'`).
+
+## Drive
+
+Playwright is in the npx cache, not installed globally:
+
+```js
+const pw = require('/Users/carljarner/.npm/_npx/361ceb562f3b3235/node_modules/playwright');
+const browser = await pw.chromium.launch();
+const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+// phone: browser.newContext({ ...pw.devices['iPhone SE'] })
+const page = await ctx.newPage();
+const errors = [];
+page.on('pageerror', e => errors.push(`${page.url()} ${e.message}`));
+page.on('console', m => { if (m.type() === 'error') errors.push(`${page.url()} ${m.text()}`); });
+// Log in for real: the form is plain, the session is a cookie.
+await page.goto('http://127.0.0.1:10001/login');
+await page.fill('input[name=password]', 'a');            // 'v' for the viewer
+await Promise.all([page.waitForURL('**/sheets'), page.click('button[type=submit]')]);
+```
+
+Check each role that the change touches: **visitor** (a fresh context, no
+login), **viewer** (`v`) and **admin** (`a`). Visitors' sheets live in that
+context's localStorage, the admin's in `./data/users/admin/`.
+
+## Pages
+
+`/sheets`, `/sheets/<id>` (Practice) and `/sheets/<id>?mode=edit`,
+`/draft?mode=edit#new`, `/setlist`, `/setlist/edit`, `/setlist/view#<id>`,
+`/arrangements`, and a share link `/gig/<token>` if the change touches gig
+pages. Probe the API with
+`curl -H 'Authorization: Bearer t' 127.0.0.1:10001/api/sheets`.
+
+## Gotchas
+
+- The editor is Practice-only under 1200 px wide: use a wide viewport to
+  test Edit mode.
+- PDFs and the setlist bundle render through an off-screen sheet page and
+  wait for the MuseJazz fonts; give them a few seconds before asserting.
+- After a change to the editor files, MatRevy's copy is out of date until
+  its `scripts/sync-leadsheets.sh` runs. Say so; don't run it unasked.
+- If drawing changed, note that James Band's `leadsheet-view.js` may need
+  the same change.

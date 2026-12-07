@@ -5,6 +5,9 @@ app. The tool is public and needs no login. The archive of sheets is
 private: only the admin sees it. The admin logs in at `/login`, which
 nothing links to.
 
+How the code works (internals, contracts, landmines) is in `CLAUDE.md` and
+`.claude/rules/`; this file is about what the site does and how it's run.
+
 A **viewer** logs in there too, with the viewer password, and sees what the
 admin sees, read-only: the archive and the admin's drafts in Practice mode
 (no Customize, drafts at `/drafts/{id}`) and the Arrangements tab, where
