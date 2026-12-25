@@ -59,6 +59,9 @@ setlist pages for PDFs, and **copied unchanged into MatRevy**
   `JPEGS_AT_ONCE` of them are turned into JPEGs at the same time
   (`jpegPages`), since outside Chromium each waits 150 ms for its fonts.
   `print` uses the print stylesheet instead.
+- **The sheet is drawn again once the music fonts are in**, if they weren't
+  at first: section boxes are measured from their text. Don't ask
+  `document.fonts.check()`: Safari answers yes while they're still loading.
 - **Bundle mode**: with `window.LEADSHEET_BUNDLE_PAGE` set (the setlist
   pages' `_setlist_pdf.html`, MatRevy's hidden iframe) the script only
   exposes `window.buildLeadSheetBundle(plan, onProgress)` →
