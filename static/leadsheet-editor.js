@@ -5600,8 +5600,12 @@
   const FONTS_READY_AT_DECODE = /(Chrome|Chromium|Edg|OPR)\//.test(navigator.userAgent)
     && !/iPhone|iPad|iPod/.test(navigator.userAgent);
 
+  // The page that's on the sheet now.
   async function sheetJpegBytes() {
-    const markup = sheetSvgMarkup(await loadShareFontCss());
+    return markupJpegBytes(sheetSvgMarkup(await loadShareFontCss()));
+  }
+
+  async function markupJpegBytes(markup) {
     const url = URL.createObjectURL(new Blob([markup], { type: 'image/svg+xml' }));
     try {
       const img = new Image();
@@ -5626,10 +5630,37 @@
         draw();
       }
       const blob = await new Promise(r => canvas.toBlob(r, 'image/jpeg', 0.92));
-      return { bytes: new Uint8Array(await blob.arrayBuffer()), w: canvas.width, h: canvas.height };
+      const { width: w, height: h } = canvas;
+      // Safari allows a page only so much canvas memory, and is slow to take
+      // back what isn't used any more. An empty canvas gives it back at once.
+      canvas.width = canvas.height = 0;
+      return { bytes: new Uint8Array(await blob.arrayBuffer()), w, h };
     } finally {
       URL.revokeObjectURL(url);
     }
+  }
+
+  // The pages of a longer PDF. They're drawn one after another on the one
+  // sheet there is, but once a page's markup is taken, making a JPEG of it is
+  // mostly waiting (see markupJpegBytes), so a few are made at the same time.
+  // Only a few, since each has a full-size canvas.
+  const JPEGS_AT_ONCE = 4;
+
+  function jpegPages(fontCss) {
+    const pages = []; // promises, in page order
+    const making = new Set();
+    return {
+      // Adds the page that's on the sheet now. The sheet is free for the
+      // next one when this resolves.
+      async pushSheet() {
+        const page = markupJpegBytes(sheetSvgMarkup(fontCss));
+        pages.push(page);
+        making.add(page);
+        page.catch(() => {}).then(() => making.delete(page)); // all() reports the error
+        if (making.size >= JPEGS_AT_ONCE) await Promise.race(making);
+      },
+      all: () => Promise.all(pages),
+    };
   }
 
   // An A4 PDF with one JPEG per page, edge to edge (DCTDecode takes the JPEG
@@ -6004,12 +6035,12 @@
 
   async function buildLeadSheetBundle(plan, onProgress) {
     await Promise.all(['MuseJazzText', 'MuseJazz'].map(f => document.fonts.load(`20px ${f}`))).catch(() => {});
-    const jpegs = [];
+    const jpegs = jpegPages(await loadShareFontCss());
     if (plan.sets && plan.sets.length) {
       let first = 0;
       for (const count of setlistPageCounts(plan.sets.length)) {
         renderSetlistSvg(plan.sets, plan.subtitle || '', first, count);
-        jpegs.push(await sheetJpegBytes());
+        await jpegs.pushSheet();
         first += count;
       }
     }
@@ -6023,9 +6054,9 @@
       transposeState.semitones = page.semitones;
       transposeState.flats = page.flats;
       renderSvg();
-      jpegs.push(await sheetJpegBytes());
+      await jpegs.pushSheet();
     }
-    return new File([jpegsToPdf(jpegs)], plan.filename, { type: 'application/pdf' });
+    return new File([jpegsToPdf(await jpegs.all())], plan.filename, { type: 'application/pdf' });
   }
 
   if (window.LEADSHEET_BUNDLE_PAGE) {

@@ -55,6 +55,9 @@ setlist pages for PDFs, and **copied unchanged into MatRevy**
   closes when edits pause. The staff editor has its own undo. Cmd+S saves.
 - **PDF**: the SVG is cloned with computed styles inlined, rendered to a JPEG
   per page and wrapped by the editor's own `jpegsToPdf` (no PDF library).
+  A setlist's pages are drawn one at a time on the one sheet, but up to
+  `JPEGS_AT_ONCE` of them are turned into JPEGs at the same time
+  (`jpegPages`), since outside Chromium each waits 150 ms for its fonts.
   `print` uses the print stylesheet instead.
 - **Bundle mode**: with `window.LEADSHEET_BUNDLE_PAGE` set (the setlist
   pages' `_setlist_pdf.html`, MatRevy's hidden iframe) the script only
