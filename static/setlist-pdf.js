@@ -1,38 +1,15 @@
-/* What the setlist editor (/setlist/edit) and the gig page (/setlist/view)
- * share: reading keys, and the PDF of a setlist -- a setlist page split into
- * sets at the pauses, then each sheet in order, moved to its chosen key.
- * The pages include _setlist_pdf.html (the Share/PDF menus' items and the
- * progress modal) and the editor's sheet page off screen, which draws each
- * sheet in turn (leadsheet-editor.js, window.buildLeadSheetBundle).
+/* What the setlist editor (/setlist/edit), the setlist's page (/setlist/view)
+ * and live mode (/setlist/live) share: a setlist's rows and keys, and the PDF
+ * of a setlist -- each sheet in order, in the setlist's key or its own,
+ * perhaps after a setlist page split into sets at the pauses. Needs keys.js.
+ * The setlist's page includes _setlist_pdf.html (the menu, the modals and the
+ * lead sheet editor's page off screen, which draws each sheet in turn; see
+ * window.buildLeadSheetBundle in leadsheet-editor.js).
  */
 (function () {
-  /* ---------- Keys ---------- */
-  // The same fixed spellings as chords.py: one per pitch class (C = 0).
-  const MAJOR_KEYS = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
-  const MINOR_KEYS = ['Cm', 'C#m', 'Dm', 'Ebm', 'Em', 'Fm', 'F#m', 'Gm', 'G#m', 'Am', 'Bbm', 'Bm'];
-  const LETTER_PC = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11, H: 11 };
-  const FLAT_MAJOR_ROOTS = [1, 3, 5, 8, 10]; // Db Eb F Ab Bb
+  const { readKey, keyList, prefersFlats, semitonesTo } = window.Keys;
 
-  // { pc, minor } of a sheet's free-text key ("F# minor", "Hm"), or null.
-  // Mirrors chords.read_key.
-  function readKey(text) {
-    const m = /^\s*([A-Ha-h])([#b♯♭]?)\s*(m(?!aj)|min|-)?/i.exec(String(text || '').split('/')[0]);
-    if (!m) return null;
-    const acc = { '#': 1, '♯': 1, b: -1, '♭': -1 }[m[2]] || 0;
-    return { pc: (LETTER_PC[m[1].toUpperCase()] + acc + 12) % 12, minor: !!m[3] };
-  }
-  function keyList(minor) { return minor ? MINOR_KEYS : MAJOR_KEYS; }
-  // Which spelling a key is written in, by its relative major (Ebm counts
-  // as flat although its major is Gb) -- like the editor's semitonePrefersFlats.
-  function prefersFlats(pc, minor) {
-    const major = minor ? (pc + 3) % 12 : pc;
-    return FLAT_MAJOR_ROOTS.includes(major) || (minor && major === 6);
-  }
-  // How far to move a sheet from its own key to `key`: the shorter way round (-5..+6).
-  function semitonesTo(sheetKey, key) {
-    const diff = (keyList(sheetKey.minor).indexOf(key) - sheetKey.pc + 12) % 12;
-    return diff > 6 ? diff - 12 : diff;
-  }
+  /* ---------- Rows and their keys ---------- */
   function originalKey(sheet) {
     const k = readKey(sheet.key);
     return k ? keyList(k.minor)[k.pc] : '';
@@ -41,13 +18,37 @@
   function amountLabel(semitones) {
     return semitones ? `${Math.abs(semitones) / 2} ${semitones > 0 ? '↑' : '↓'}` : '';
   }
-  // The key a row is played in, as the gig page and the PDF's setlist show
-  // it: "E (1 ↑)", the sheet's own key text when it can't be read, or ''.
+  // The key a row is played in, as the setlist's page shows it: "E (1 ↑)",
+  // the sheet's own key text when it can't be read, or ''.
   function rowKeyLabel(sheet, key) {
     const sheetKey = readKey(sheet.key);
     if (!sheetKey) return String(sheet.key || '').trim();
     const amount = amountLabel(semitonesTo(sheetKey, key));
     return amount ? `${key} (${amount})` : key;
+  }
+  // A setlist's rows as its pages play them: sheets deleted since are
+  // dropped, and a key that no longer fits its sheet falls back to the
+  // sheet's own.
+  function playableRows(setlist, sheetFor) {
+    return (setlist.rows || []).filter(r => r.type === 'break' || sheetFor(r)).map(r => {
+      if (r.type === 'break') return { type: 'break' };
+      const sheet = sheetFor(r);
+      const sheetKey = readKey(sheet.key);
+      const fits = sheetKey && keyList(sheetKey.minor).includes(r.key);
+      const row = { type: 'song', id: r.id, key: fits ? r.key : originalKey(sheet) };
+      if (r.source === 'local') row.source = 'local';
+      return row;
+    });
+  }
+  // A row's sheet and how to draw it for the editor's bundle mode: how far
+  // to move it, and whether to spell it with flats.
+  function pageFor(row, sheet) {
+    const sheetKey = readKey(sheet.key);
+    return {
+      sheet,
+      semitones: sheetKey ? semitonesTo(sheetKey, row.key) : 0,
+      flats: sheetKey ? prefersFlats(keyList(sheetKey.minor).indexOf(row.key), sheetKey.minor) : false,
+    };
   }
 
   // "2026-09-05" as the James Band intern app writes it: "5. sep. 2026".
@@ -79,51 +80,51 @@
     return resp.json();
   }
 
-  // Wires a page's Share and PDF buttons. `current()` gives the setlist as
-  // it is now, { name, date, rows } (rows as stored, without the page's own
+  // Makes a page's PDFs, one at a time, behind the progress modal (the same
+  // as the intern app's gig page). `current()` gives the setlist as it is
+  // now, { name, date, rows } (rows as stored, without the page's own
   // fields); `loadSheet(row)` resolves to the row's whole sheet, or throws
-  // with what went wrong.
-  function wirePdf({ current, loadSheet, displayTitle }) {
-    const status = document.getElementById('bundle-status');
-    const downloadBtn = document.getElementById('bundle-download');
-    const shareBtn = document.getElementById('bundle-share');
+  // with what went wrong. `onError(text)` shows why there's no PDF.
+  //
+  // What to make is told by the options:
+  //   original   every sheet in its own key, not the setlist's
+  //   setlist    the setlist page first, and a "Set 1", "Set 2", ... page
+  //              before each set's sheets
+  //   picks      only these rows, by their place in `rows`
+  function pdfMaker({ current, loadSheet, displayTitle, onError }) {
     // The last PDF made, and what it was made from (see snapshot()).
     let file = null;
     let fileSnapshot = null;
-    // Set after "Tap to share": which PDF the next tap on Share shares, skipping the menu.
-    let pendingShare = null;
+    // The latest one asked for: { cancelled, done }.
+    let latest = null;
 
-    // The same progress modal as the intern app's gig page.
-    const bundleModal = document.getElementById('bundle-modal');
-    const bundleText = document.getElementById('bundle-modal-text');
-    const bundleBar = document.getElementById('bundle-modal-bar');
+    const modal = document.getElementById('bundle-modal');
+    const text = document.getElementById('bundle-modal-text');
+    const bar = document.getElementById('bundle-modal-bar');
     function showProgress(done, total) {
-      bundleText.textContent = total ? `Preparing lead sheets… ${done}/${total}` : 'Preparing lead sheets…';
-      bundleBar.style.width = `${total ? (done / total) * 100 : 0}%`;
-      bundleModal.hidden = false;
+      text.textContent = total ? `Preparing lead sheets… ${done}/${total}` : 'Preparing lead sheets…';
+      bar.style.width = `${total ? (done / total) * 100 : 0}%`;
     }
+    // Closing the progress modal (ui.js) stops making the PDF.
+    modal.addEventListener('modal:closed', () => { if (latest) latest.cancelled = true; });
 
-    function setStatus(text, error) {
-      status.textContent = text;
-      status.classList.toggle('save-status--error', !!error);
-    }
-
-    async function buildPlan(setlist, withSetlist) {
-      const songRows = setlist.rows.filter(r => r.type === 'song');
+    async function buildPlan(setlist, { original, setlist: withSetlist, picks }) {
+      const rows = setlist.rows.filter((row, i) => row.type === 'break' || !picks || picks.includes(i));
+      const songRows = rows.filter(r => r.type === 'song');
       const fetched = await Promise.all(songRows.map(loadSheet));
       const sheetOf = new Map(songRows.map((row, i) => [row, fetched[i]]));
 
       const sets = [[]];
       const pages = [];
-      setlist.rows.forEach(row => {
+      rows.forEach(row => {
         if (row.type === 'break') { sets.push([]); return; }
         const sheet = sheetOf.get(row);
-        const sheetKey = readKey(sheet.key);
-        const key = sheetKey ? row.key : '';
-        const semitones = sheetKey ? semitonesTo(sheetKey, row.key) : 0;
-        sets[sets.length - 1].push({ title: displayTitle(sheet), key: key || String(sheet.key || '').trim(), amount: amountLabel(semitones) });
-        const flats = sheetKey ? prefersFlats(keyList(sheetKey.minor).indexOf(row.key), sheetKey.minor) : false;
-        pages.push({ sheet, semitones, flats });
+        const page = original ? { sheet, semitones: 0, flats: false } : pageFor(row, sheet);
+        const key = readKey(sheet.key) ? row.key : '';
+        sets[sets.length - 1].push({ title: displayTitle(sheet), key: key || String(sheet.key || '').trim(), amount: amountLabel(page.semitones) });
+        // Numbered like the setlist page, which skips empty sets.
+        if (withSetlist) page.set = sets.filter(set => set.length).length;
+        pages.push(page);
       });
 
       const name = String(setlist.name || '').trim();
@@ -135,115 +136,151 @@
         // Under "Setlist", like the James Band intern app's gig PDF:
         // "Bryllup · 29. aug. 2026" (there it's the venue and the date).
         subtitle: [name, danishDate(setlist.date)].filter(Boolean).join(' · '),
-        filename: base ? `${base} – lead sheets.pdf` : 'Setlist.pdf',
+        filename: `${base || 'Setlist'}, lead sheets${original ? ' (original keys)' : ''}.pdf`,
       };
     }
 
-    function snapshot(setlist, withSetlist) {
-      return JSON.stringify([withSetlist, setlist.name, setlist.date, setlist.rows]);
+    function snapshot(setlist, options) {
+      return JSON.stringify([options, setlist.name, setlist.date, setlist.rows]);
     }
 
-    function download() {
-      const url = URL.createObjectURL(file);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = file.name;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 60000);
-    }
-
-    // The PDF of the setlist as it is now: made once and reused until the
-    // setlist changes. Null when there's nothing to make or it failed.
-    async function currentFile(withSetlist) {
-      const setlist = current();
-      if (!setlist.rows.some(r => r.type === 'song')) {
-        setStatus('Add some lead sheets first.', true);
-        return null;
-      }
-      const snap = snapshot(setlist, withSetlist);
-      if (file && fileSnapshot === snap) return file;
-      downloadBtn.disabled = shareBtn.disabled = true;
-      shareBtn.textContent = 'Share';
-      pendingShare = null;
-      setStatus('');
-      showProgress(0, 0);
+    async function build(run, previous, setlist, options) {
+      const stopIfCancelled = () => { if (run.cancelled) throw new Error('cancelled'); };
       try {
-        const plan = await buildPlan(setlist, withSetlist);
+        // There's one sheet page to draw on, and a PDF that was just
+        // cancelled may still be on its last sheet.
+        await previous;
+        const plan = await buildPlan(setlist, options);
         // Called as sheet i of n starts drawing, so i - 1 are done.
-        file = await window.buildLeadSheetBundle(plan, (i, n) => showProgress(i - 1, n));
-        showProgress(1, 1);
-        fileSnapshot = snap;
+        const made = await window.buildLeadSheetBundle(plan, (i, n) => {
+          stopIfCancelled();
+          showProgress(i - 1, n);
+        });
+        stopIfCancelled();
+        file = made;
+        fileSnapshot = snapshot(setlist, options);
         return file;
       } catch (err) {
-        file = null;
-        setStatus(`Couldn't build the PDF: ${err && err.message ? err.message : err}`, true);
+        if (!run.cancelled) onError(`Couldn't build the PDF: ${err && err.message ? err.message : err}`);
         return null;
       } finally {
-        bundleModal.hidden = true;
-        downloadBtn.disabled = shareBtn.disabled = false;
+        if (run === latest) modal.hidden = true;
       }
     }
 
-    async function downloadPdf(withSetlist) {
-      if (await currentFile(withSetlist)) download();
+    return {
+      // The PDF of the setlist as it is now: made once and reused until the
+      // setlist changes. Null when there's nothing to make, it was
+      // cancelled or it failed.
+      async make(options) {
+        const setlist = current();
+        if (!setlist.rows.some(r => r.type === 'song')) {
+          onError('Add some lead sheets first.');
+          return null;
+        }
+        if (file && fileSnapshot === snapshot(setlist, options)) return file;
+        const previous = latest && latest.done;
+        const run = latest = { cancelled: false };
+        showProgress(0, 0);
+        modal.hidden = false;
+        run.done = build(run, previous, setlist, options);
+        return run.done;
+      },
+    };
+  }
+
+  function download(file) {
+    const url = URL.createObjectURL(file);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = file.name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  }
+
+  // Opens and closes a button's menu: on the button, a click outside `wrap`
+  // and Esc. Returns a function that closes it.
+  function wireMenu(btn, list, wrap) {
+    const setOpen = open => { list.hidden = !open; btn.setAttribute('aria-expanded', String(open)); };
+    btn.addEventListener('click', () => setOpen(list.hidden));
+    document.addEventListener('click', e => {
+      if (!list.hidden && !wrap.contains(e.target)) setOpen(false);
+    });
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && !list.hidden) { setOpen(false); btn.focus(); }
+    });
+    return () => setOpen(false);
+  }
+
+  /* ---------- The setlist page's Lead sheets menu ---------- */
+  // The James Band intern app's: original keys, the setlist's keys, those
+  // after the setlist page and with a page before each set, or Custom: pick
+  // the songs, then either kind of keys. Needs ui.js, for the modals and errors.
+  function wireLeadSheets(setlist) {
+    const pdfs = pdfMaker({ ...setlist, onError: text => window.UI.toast(text, true) });
+    const MODES = {
+      original: { original: true },
+      transposed: {},
+      setlist: { setlist: true },
+    };
+    async function run(options) {
+      const file = await pdfs.make(options);
+      if (file) download(file);
     }
 
-    // Where the browser can't share files (most desktops), Share downloads
-    // the PDF instead.
-    async function sharePdf(withSetlist) {
-      const built = !(file && fileSnapshot === snapshot(current(), withSetlist));
-      if (!await currentFile(withSetlist)) return;
-      let canShare = false;
-      try { canShare = !!(navigator.canShare && navigator.canShare({ files: [file] })); } catch (err) { /* no sharing */ }
-      if (!canShare) { download(); return; }
-      shareBtn.textContent = 'Share';
-      try {
-        await navigator.share({ files: [file], title: file.name });
-      } catch (err) {
-        // Making the PDF took longer than the browser lets a tap count as
-        // "the user asked to share". It's ready now, so the next tap shares
-        // straight away. (AbortError is just the share sheet being dismissed.)
-        if (built && err.name === 'NotAllowedError') {
-          shareBtn.textContent = 'Tap to share';
-          pendingShare = withSetlist;
-        }
-      }
+    const btn = document.getElementById('leadsheets-btn');
+    const menu = document.getElementById('leadsheets-menu');
+    const closeMenu = wireMenu(btn, menu, btn.parentElement);
+    menu.querySelectorAll('[data-mode]').forEach(item => item.addEventListener('click', () => {
+      closeMenu();
+      run(MODES[item.dataset.mode]);
+    }));
+
+    const modal = document.getElementById('custom-modal');
+    const list = document.getElementById('custom-list');
+    const modeBtns = [...modal.querySelectorAll('[data-custom-mode]')];
+    const picked = () => [...list.querySelectorAll('input:checked')].map(box => Number(box.value));
+    function sync() {
+      list.querySelectorAll('.custom-row').forEach(row => {
+        row.classList.toggle('is-off', !row.querySelector('input').checked);
+      });
+      modeBtns.forEach(b => { b.disabled = !picked().length; });
     }
-    // Share and PDF each open a small menu: the sheets alone, or with the
-    // setlist page first.
-    function bundleMenu(btn, run) {
-      const list = btn.parentElement.querySelector('.bundle-menu__list');
-      const close = () => { list.hidden = true; btn.setAttribute('aria-expanded', 'false'); };
-      btn.addEventListener('click', () => {
-        if (btn === shareBtn && pendingShare !== null) {
-          const withSetlist = pendingShare;
-          pendingShare = null;
-          sharePdf(withSetlist);
-          return;
-        }
-        const open = list.hidden;
-        list.hidden = !open;
-        btn.setAttribute('aria-expanded', String(open));
-      });
-      list.querySelectorAll('button').forEach(item => item.addEventListener('click', () => {
-        close();
-        run(item.dataset.withSetlist === '1');
-      }));
-      document.addEventListener('click', e => {
-        if (!list.hidden && !btn.parentElement.contains(e.target)) close();
-      });
-      document.addEventListener('keydown', e => {
-        if (e.key === 'Escape' && !list.hidden) { close(); btn.focus(); }
-      });
+    function customRow(row, index) {
+      const li = document.createElement('li');
+      li.className = 'custom-row';
+      const label = document.createElement('label');
+      label.className = 'custom-row__pick';
+      const box = document.createElement('input');
+      box.type = 'checkbox';
+      box.value = index;
+      const title = document.createElement('span');
+      title.className = 'custom-row__title';
+      title.textContent = setlist.titleOf(row);
+      label.append(box, title);
+      li.appendChild(label);
+      return li;
     }
-    bundleMenu(downloadBtn, downloadPdf);
-    bundleMenu(shareBtn, sharePdf);
+    // Each opening starts with nothing picked.
+    document.getElementById('leadsheets-custom').addEventListener('click', () => {
+      closeMenu();
+      list.replaceChildren(...setlist.current().rows
+        .map((row, i) => (row.type === 'song' ? customRow(row, i) : null)).filter(Boolean));
+      sync();
+      modal.hidden = false;
+    });
+    list.addEventListener('change', sync);
+    modeBtns.forEach(b => b.addEventListener('click', () => {
+      const picks = picked();
+      modal.hidden = true;
+      run({ ...MODES[b.dataset.customMode], picks });
+    }));
   }
 
   window.SetlistPdf = {
     readKey, keyList, prefersFlats, semitonesTo, originalKey, amountLabel, rowKeyLabel,
-    danishDate, longDate, loadSheet, wirePdf,
+    danishDate, longDate, playableRows, pageFor, loadSheet, wireLeadSheets,
   };
 })();

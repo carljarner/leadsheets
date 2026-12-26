@@ -21,6 +21,9 @@ paths:
 - Passwords and API tokens are compared with `secrets.compare_digest`
   (`_matches`). The app refuses to start without `ADMIN_PASSWORD` and
   `SESSION_SECRET`.
+- **The library** (`_library()`): the pages draw the repertoire, sheets and
+  lyrics themselves, from the user's store. The server only sends the archive
+  and, to a viewer, the admin's library read-only.
 - **Archive** (`sheets.py`): one file per sheet, `leadsheets/<id>.json`. A
   new sheet's id is `chords.slugify(title)`, made unique with `-2`, `-3`;
   `new` is reserved. Ids never change after that (James Band maps its songs

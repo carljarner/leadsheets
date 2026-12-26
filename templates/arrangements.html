@@ -2,24 +2,18 @@
 {% block title %}Arrangements{% endblock %}
 {% block container_class %}container--full container--cards{% endblock %}
 {% block content %}
+{# Sheet music for each repertoire song, drawn by static/arrangements.js.
+   The admin's; a viewer's is read-only. #}
 <div class="setlists-toolbar leadsheets-toolbar">
   <h1>Arrangements</h1>
-  <input type="search" id="arr-search" class="leadsheets-search" placeholder="Search title or artist" aria-label="Search arrangements" autocomplete="off" />
+  <input type="search" id="library-search" class="leadsheets-search" placeholder="Search title or artist" aria-label="Search arrangements" autocomplete="off" />
 </div>
 {% if not can_edit %}
-<p class="muted arr-hint">Sheet music for each lead sheet. Open a PDF or download any file.</p>
+<p class="muted arr-hint">Sheet music for each song. Open a PDF or download any file.</p>
 {% endif %}
 
-<h2 class="sheets-section-title">Drafts</h2>
-<span id="arr-drafts-count" class="muted"></span>
-<ul id="arr-drafts" class="setlist-cards arr-cards"></ul>
-<p id="arr-drafts-empty" class="muted" hidden>No drafts.</p>
-
-<h2 class="sheets-section-title">Archive</h2>
-<span id="arr-archive-count" class="muted"></span>
-<ul id="arr-archive" class="setlist-cards arr-cards"></ul>
-<p id="arr-archive-empty" class="muted" hidden>No lead sheets in the archive yet.</p>
-<p id="arr-search-empty" class="muted" hidden>No lead sheets match your search.</p>
+<div id="arr-library" class="library"></div>
+<p id="library-search-empty" class="muted" hidden>Nothing matches your search.</p>
 
 <div id="arr-modal" class="modal-overlay" hidden>
   <div class="modal-box modal-box--centered" role="dialog" aria-modal="true" aria-labelledby="arr-modal-title">
@@ -37,13 +31,16 @@
 
 {% block scripts %}
 <script>
+  window.LIBRARY = {{ library_json|safe }};
   window.ARRANGEMENTS = {
-    sheets: {{ sheets_json|safe }},
     folders: {{ folders_json|safe }},
     maxMb: {{ max_mb }},
     // Viewers only open and download.
     canEdit: {{ 'true' if can_edit else 'false' }},
   };
 </script>
+<script src="/static/user-store.js?v={{ static_version }}"></script>
+<script src="/static/keys.js?v={{ static_version }}"></script>
+<script src="/static/library.js?v={{ static_version }}"></script>
 <script src="/static/arrangements.js?v={{ static_version }}"></script>
 {% endblock %}

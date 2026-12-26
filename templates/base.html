@@ -12,9 +12,10 @@
   <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 
   <link rel="stylesheet" href="/static/style.css?v={{ static_version }}" />
+  <link rel="stylesheet" href="/static/library.css?v={{ static_version }}" />
   {% block extra_style %}{% endblock %}
   {% if request.session.get('role') == 'admin' %}
-  {# The admin's own sheets and setlists live on the server (static/user-store.js). #}
+  {# The admin's own things live on the server (static/user-store.js). #}
   <script>window.LEADSHEETS_SERVER_STORE = true;</script>
   {% endif %}
 
@@ -42,13 +43,36 @@
   <nav class="main-nav">
     <div class="main-nav__tabs page-tabs">
       <a href="/setlist" class="page-tabs__tab {{ 'is-active' if section == 'setlist' }}">Setlist</a>
-      <a href="/sheets" class="page-tabs__tab {{ 'is-active' if section == 'sheets' }}">Lead Sheets</a>
+      <a href="/lyrics" class="page-tabs__tab {{ 'is-active' if section == 'lyrics' }}">Lyrics</a>
+      <a href="/sheets" class="page-tabs__tab {{ 'is-active' if section in ('sheets', 'draft', 'drafts') }}"><span class="page-tabs__label" data-short="Sheets">Lead Sheets</span></a>
       {% if request.session.get('role') in ('admin', 'viewer') %}
-      <a href="/arrangements" class="page-tabs__tab {{ 'is-active' if section == 'arrangements' }}">Arrangements</a>
+      <a href="/arrangements" class="page-tabs__tab {{ 'is-active' if section == 'arrangements' }}"><span class="page-tabs__label" data-short="Arr" data-last>Arrangements</span></a>
       {% endif %}
-      <a href="/draft?mode=edit#new" class="page-tabs__tab {{ 'is-active' if section == 'draft' }}">Create New</a>
+      <a href="/repertoire" class="page-tabs__tab {{ 'is-active' if section == 'repertoire' }}"><span class="page-tabs__label" data-short="Rep">Repertoire</span></a>
     </div>
   </nav>
+  <script>
+    /* On a narrow screen the tab names give way to short ones ("Lead Sheets"
+       becomes "Sheets"), one at a time until the tabs fit. Arrangements
+       goes last, since "Arr" says the least. */
+    (function () {
+      const strip = document.querySelector('.page-tabs');
+      const labels = [...document.querySelectorAll('.page-tabs__label[data-short]')]
+        .sort((a, b) => ('last' in a.dataset) - ('last' in b.dataset));
+      labels.forEach(el => { el.dataset.long = el.textContent; });
+      function fitTabs() {
+        labels.forEach(el => { el.textContent = el.dataset.long; });
+        labels.forEach(el => {
+          if (el.getClientRects().length > 1 || strip.scrollWidth > strip.clientWidth + 1) {
+            el.textContent = el.dataset.short;
+          }
+        });
+      }
+      fitTabs();
+      addEventListener('resize', fitTabs);
+      if (document.fonts) document.fonts.ready.then(fitTabs);
+    })();
+  </script>
   {% endif %}
   {% endblock %}
   <main class="container {% block container_class %}{% endblock %}">

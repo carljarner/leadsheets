@@ -1,38 +1,83 @@
 {% extends "base.html" %}
 {% block title %}Setlist{% endblock %}
-{% block container_class %}container--full container--cards{% endblock %}
+{% block container_class %}container--full{% endblock %}
 {% import "_setlist_pdf.html" as pdf %}
+{% import "_date_picker.html" as dates %}
 {% block content %}
-{# A setlist as a gig, read-only: a card per song, in order, each the song's
-   Arrangements card -- its chart in the setlist's key, then its folders.
-   The setlist's id is in the URL's #fragment -- or, from a share link
-   (/gig/<token>, shared set), the setlist comes with the page. #}
+{# A setlist's page, laid out like a gig on the James Band intern app: its
+   details, which save by themselves, and its songs, changed under Edit
+   (/setlist/edit). The setlist's id is in the URL's #fragment, #new for a
+   new one -- or, from a share link (/gig/<token>, shared set), the setlist
+   comes with the page and can only be read. #}
 {% set admin = request.session.get('role') == 'admin' and not shared %}
 {% if not shared %}<a href="/setlist" class="back-link">‹ Setlists</a>{% endif %}
-<div id="gig" hidden>
-  <div class="setlists-toolbar gig-toolbar">
-    <div class="gig-title">
-      <h1 id="gig-name"></h1>
-      <p id="gig-meta" class="muted"></p>
+<div id="gig" class="gig-page" hidden>
+  <h1 id="gig-name"></h1>
+  <div class="gig-layout">
+    <div class="gig-left">
+      <div class="top-box gig-details-box">
+        <h2>Gig details</h2>
+        <div class="field">
+          <span>Date</span>
+          {{ dates.picker('gig-date', "The setlist's date", disabled=shared) }}
+        </div>
+        {# The setlist's name: the venue is what a gig is called. #}
+        <label class="field">
+          <span>Venue</span>
+          <input type="text" id="gig-venue" placeholder="e.g. Smith wedding" autocomplete="off"{% if shared %} readonly{% endif %} />
+        </label>
+        <label class="field">
+          <span>Notes</span>
+          <textarea id="gig-notes" placeholder="Notes"{% if shared %} readonly{% endif %}></textarea>
+        </label>
+      </div>
+      <div class="gig-actions-row">
+        {% if shared %}<a id="gig-lyrics" class="button-link" href="{{ shared.home }}/lyrics">Lyrics</a>{% endif %}
+        {% if admin %}<button type="button" id="gig-link" class="button-link">Share link</button>{% endif %}
+        <a id="gig-live" class="button-link" href="{{ shared.home + '/live' if shared else '/setlist/live' }}">Live mode</a>
+        {{ pdf.leadsheets_menu() }}
+      </div>
+      {% if not shared %}<span id="gig-status" class="save-status" role="status"></span>{% endif %}
     </div>
-    <div class="form-actions gig-actions">
-      {% if not shared %}<a id="gig-edit" class="btn-small button-link" href="/setlist/edit">Edit</a>{% endif %}
-      {% if admin %}<button type="button" id="gig-link" class="btn-small">Link</button>{% endif %}
-      {{ pdf.buttons() }}
+
+    <div class="gig-right">
+      <div class="gig-songs-view">
+        <div class="top-box__header">
+          <h2>Setlist</h2>
+          {# The band can't edit, and has no Arrangements tab: the songs' files are here. #}
+          {% if shared %}
+          <div id="gig-show" class="view-switch" role="group" aria-label="Show">
+            <button type="button" data-show="overview" aria-pressed="true">Overview</button>
+            <button type="button" data-show="arrangements" aria-pressed="false">Arrangements</button>
+          </div>
+          {% else %}<a id="gig-edit" class="button-link btn-small" href="/setlist/edit">Edit</a>{% endif %}
+        </div>
+        <table id="gig-table" class="gig-songs-table">
+          <thead>
+            <tr>
+              <th>Title</th>
+              <th>Artist</th>
+              <th>Key</th>
+              <th>Transposed</th>
+            </tr>
+          </thead>
+          <tbody id="gig-songs"></tbody>
+        </table>
+        {% if shared %}<ul id="gig-cards" class="setlist-cards arr-cards gig-cards" hidden></ul>{% endif %}
+        <p id="gig-empty" class="muted" hidden>No songs yet.</p>
+      </div>
     </div>
   </div>
-  <ul id="gig-songs" class="setlist-cards arr-cards"></ul>
-  <p id="gig-empty" class="muted" hidden>No songs in this setlist yet.</p>
 </div>
 <p id="gig-missing" class="muted" hidden>This setlist isn't saved in this browser.</p>
 
 {% if admin %}
 {# The setlist's share link: anyone with it sees this gig, without logging in. #}
-<div id="share-modal" class="modal-overlay" hidden>
+<div id="share-modal" class="modal-overlay" data-manual-close hidden>
   <div class="modal-box share-box" role="dialog" aria-modal="true" aria-labelledby="share-title">
     <button type="button" id="share-close" class="share-box__close" aria-label="Close" title="Close">×</button>
     <p id="share-title" class="share-box__title">Share link</p>
-    <p class="share-box__note">Anyone with the link sees this setlist, its charts and their Arrangements, without logging in.</p>
+    <p class="share-box__note">Anyone with the link sees this setlist, its notes, lead sheets, lyrics and arrangements, without logging in.</p>
     <div id="share-link" class="share-box__link" hidden>
       <input type="text" id="share-url" readonly aria-label="Share link" />
       <button type="button" id="share-copy" class="primary btn-small">Copy</button>
@@ -54,27 +99,31 @@
 </div>
 {% endif %}
 
+{{ pdf.custom_modal() }}
 {{ pdf.render_area() }}
 {% endblock %}
 
 {% block scripts %}
 {% set admin = request.session.get('role') == 'admin' and not shared %}
 {{ pdf.scripts(sheet_json) }}
+<script src="/static/ui.js?v={{ static_version }}"></script>
+<script src="/static/date-picker.js?v={{ static_version }}"></script>
+{% if shared_json %}
 <script>
-  window.ARRANGEMENTS = { sheets: [], folders: {{ folders_json|safe }}, canEdit: false };
-  {% if shared_json %}
   window.SHARED_GIG = {{ shared_json|safe }};
-  window.ARRANGEMENTS.baseUrl = `${window.SHARED_GIG.base}/arrangements`;
-  {% endif %}
+  window.ARRANGEMENTS = { folders: {{ folders_json|safe }}, canEdit: false, baseUrl: `${window.SHARED_GIG.base}/arrangements` };
 </script>
 <script src="/static/arrangements.js?v={{ static_version }}"></script>
+{% endif %}
 <script>
   (async function () {
     const store = window.leadsheetStore;
-    const { readKey, keyList, originalKey, rowKeyLabel, longDate } = window.SetlistPdf;
+    const { originalKey, rowKeyLabel, playableRows } = window.SetlistPdf;
     // From a share link: the setlist and its songs' whole sheets, by id.
     const shared = window.SHARED_GIG || null;
     let setlist, sheetFor;
+    // False until a new setlist's first save, so + doesn't leave empty ones.
+    let stored = true;
     if (shared) {
       setlist = shared.setlist;
       sheetFor = row => (row.source === 'local' ? shared.local : shared.archive)[row.id];
@@ -85,89 +134,181 @@
       const mineById = new Map((await store.list('sheets')).map(s => [s.id, s]));
       sheetFor = row => row.source === 'local' ? mineById.get(row.id) : byId.get(row.id);
       const id = decodeURIComponent(location.hash.slice(1));
-      setlist = id ? await store.get('setlists', id) : null;
+      stored = id !== 'new';
+      setlist = !stored ? { id: store.newId('setlists'), name: '', date: '', notes: '', rows: [] }
+        : id ? await store.get('setlists', id) : null;
     }
     if (!setlist) {
       document.getElementById('gig-missing').hidden = false;
       return;
     }
 
-    // As the editor opens it: sheets deleted since are dropped, and a key
-    // that no longer fits its sheet falls back to the sheet's own.
-    const rows = (setlist.rows || []).filter(r => r.type === 'break' || sheetFor(r)).map(r => {
-      if (r.type === 'break') return { type: 'break' };
-      const sheet = sheetFor(r);
-      const sheetKey = readKey(sheet.key);
-      const fits = sheetKey && keyList(sheetKey.minor).includes(r.key);
-      const row = { type: 'song', id: r.id, key: fits ? r.key : originalKey(sheet) };
-      if (r.source === 'local') row.source = 'local';
-      return row;
-    });
-    const songRows = rows.filter(r => r.type === 'song');
+    const rows = playableRows(setlist, sheetFor);
+    const hasSongs = rows.some(r => r.type === 'song');
 
-    const name = String(setlist.name || '').trim() || 'Untitled setlist';
-    document.title = `${name} – Setlist`;
-    document.getElementById('gig-name').textContent = name;
-    document.getElementById('gig-meta').textContent = [
-      longDate(setlist.date) || 'No date',
-      `${songRows.length} song${songRows.length === 1 ? '' : 's'}`,
-    ].join(' · ');
-    if (!shared) document.getElementById('gig-edit').href = `/setlist/edit#${encodeURIComponent(setlist.id)}`;
+    /* ---------- Gig details ---------- */
+    const venue = document.getElementById('gig-venue');
+    const notes = document.getElementById('gig-notes');
+    const date = window.makeDatePicker(document.querySelector('.gig-date'));
+    venue.value = setlist.name || '';
+    notes.value = setlist.notes || '';
+    date.set(setlist.date || '');
+    const details = () => ({ name: venue.value, date: date.get(), notes: notes.value });
 
-    // Its chart opens in Practice mode in the setlist's key (?key=, only
-    // when that's not the sheet's own), still in the Setlist tab and with a
-    // link back here (?from=; a share link's charts link back by themselves).
-    // A version has no Arrangements of its own: its card shows its original's.
-    function entry(row, position) {
-      const sheet = sheetFor(row);
-      const title = store.displayTitle(sheet);
+    function showName() {
+      const name = venue.value.trim() || (stored ? 'Untitled setlist' : 'New setlist');
+      document.title = `${name} · leadsheets.dk`;
+      document.getElementById('gig-name').textContent = name;
+    }
+    // What names the setlist, once there is one to name.
+    function showStored() {
+      showName();
+      if (shared) return;
+      const hash = stored ? `#${encodeURIComponent(setlist.id)}` : '#new';
+      if (location.hash !== hash) history.replaceState(null, '', hash);
+      document.getElementById('gig-edit').href = `/setlist/edit${hash}`;
+      const link = document.getElementById('gig-link');
+      if (link) link.hidden = !stored;
+    }
+    showStored();
+    if (!shared) wireDetails();
+
+    // The details save by themselves, a moment after typing stops.
+    function wireDetails() {
+      const status = document.getElementById('gig-status');
+      const saver = window.UI.autosave({
+        snapshot: () => JSON.stringify(details()),
+        send: async (body, { keepalive }) => {
+          try {
+            // Onto the setlist as it is now, so songs changed in another tab
+            // aren't undone. There's no time to ask when leaving the page.
+            const latest = keepalive || !stored ? setlist : await store.get('setlists', setlist.id);
+            if (!latest) return { ok: false, status: 400, text: async () => 'This setlist has been deleted.' };
+            setlist = Object.assign(latest, JSON.parse(body));
+            await store.save('setlists', setlist.id, setlist, { keepalive });
+            return { ok: true };
+          } catch (err) {
+            if (store.onServer) throw err;
+            return { ok: false, status: 400, text: async () => "Couldn't save in this browser (storage full or blocked)." };
+          }
+        },
+        saved: () => { stored = true; showStored(); },
+        status: (text, isError) => {
+          status.textContent = text;
+          status.classList.toggle('save-status--error', !!isError);
+        },
+        retry: store.onServer ? 5000 : 0,
+      });
+      [venue, notes].forEach(field => {
+        field.addEventListener('input', saver.schedule);
+        field.addEventListener('change', saver.save);
+      });
+      venue.addEventListener('input', showName);
+      date.onChange(saver.save);
+
+      // The editor saves the whole setlist, so it mustn't open before these
+      // details are in it.
+      const edit = document.getElementById('gig-edit');
+      edit.addEventListener('click', async e => {
+        if (saver.isSaved() || e.metaKey || e.ctrlKey || e.shiftKey) return;
+        e.preventDefault();
+        await saver.settled();
+        location.href = edit.href;
+      });
+      // Coming Back can show the page as it was left, before what was
+      // changed in the editor since.
+      window.addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
+    }
+
+    /* ---------- The songs ---------- */
+    // A song's lead sheet opens in Practice mode in the setlist's key (?key=,
+    // only when that's not the sheet's own), still in the Setlist tab and
+    // with a link back here (?from=; a share link's sheets link back by
+    // themselves).
+    function sheetHref(row, sheet) {
       const params = new URLSearchParams();
       if (row.key && row.key !== originalKey(sheet)) params.set('key', row.key);
       if (!shared) params.set('from', setlist.id);
       const query = params.toString() ? `?${params}` : '';
-      const href = shared
-        ? `${shared.base}/sheets/${encodeURIComponent(row.id)}${query}`
-        : row.source === 'local'
-          ? `/setlist/draft${query}#${encodeURIComponent(row.id)}`
-          : `/setlist/sheets/${encodeURIComponent(row.id)}${query}`;
-      return {
-        id: row.id,
-        uid: `song-${position}`,
-        foldersOf: sheet.based_on ? sheet.based_on.id : row.id,
-        title,
-        artist: sheet.artist || '',
-        charts: [[title, href]],
-        position,
-        keyLabel: rowKeyLabel(sheet, row.key),
-      };
+      if (shared) return `${shared.base}/sheets/${encodeURIComponent(row.id)}${query}`;
+      return row.source === 'local'
+        ? `/setlist/draft${query}#${encodeURIComponent(row.id)}`
+        : `/setlist/sheets/${encodeURIComponent(row.id)}${query}`;
     }
-
-    // Pauses split the songs into sets, each under its own heading once
-    // there's more than one.
-    const sets = [[]];
-    rows.forEach(r => { if (r.type === 'break') sets.push([]); else sets[sets.length - 1].push(r); });
-    const nonEmpty = sets.filter(set => set.length);
-    const list = document.getElementById('gig-songs');
-    let position = 0;
-    nonEmpty.forEach((set, i) => {
-      if (nonEmpty.length > 1) {
-        const heading = document.createElement('li');
-        heading.className = 'gig-set';
-        heading.textContent = `Set ${i + 1}`;
-        list.appendChild(heading);
+    function songRow(row) {
+      const tr = document.createElement('tr');
+      if (row.type === 'break') {
+        tr.className = 'setlist-break-row';
+        const cell = tr.insertCell();
+        cell.colSpan = 4;
+        cell.innerHTML = '<span class="setlist-break-cell__bar"></span>';
+        return tr;
       }
-      set.forEach(row => list.appendChild(window.ArrangementCards.card(entry(row, ++position))));
-    });
-    document.getElementById('gig-empty').hidden = songRows.length > 0;
-    document.getElementById('gig').hidden = false;
+      const sheet = sheetFor(row);
+      const link = document.createElement('a');
+      link.className = 'gig-song';
+      link.href = sheetHref(row, sheet);
+      link.title = 'Open the lead sheet';
+      link.textContent = store.displayTitle(sheet);
+      tr.insertCell().appendChild(link);
+      tr.insertCell().textContent = sheet.artist || '';
+      tr.insertCell().textContent = String(sheet.key || '').trim() || '-';
+      tr.insertCell().textContent = rowKeyLabel(sheet, row.key) || '-';
+      return tr;
+    }
+    document.getElementById('gig-songs').append(...rows.map(songRow));
+    document.getElementById('gig-table').hidden = !hasSongs;
+    document.getElementById('gig-empty').hidden = hasSongs;
 
-    window.SetlistPdf.wirePdf({
-      current: () => ({ name: setlist.name || '', date: setlist.date || '', rows }),
+    /* ---------- The buttons ---------- */
+    const live = document.getElementById('gig-live');
+    if (!shared) live.href = `/setlist/live#${encodeURIComponent(setlist.id)}`;
+    live.hidden = document.getElementById('leadsheets-wrap').hidden = !hasSongs;
+    window.SetlistPdf.wireLeadSheets({
+      current: () => ({ ...details(), rows }),
       loadSheet: row => shared
         ? Promise.resolve(sheetFor(row))
         : window.SetlistPdf.loadSheet(store, row, store.displayTitle(sheetFor(row))),
       displayTitle: store.displayTitle,
+      titleOf: row => store.displayTitle(sheetFor(row)),
     });
+    document.getElementById('gig').hidden = false;
+    if (shared) {
+      document.getElementById('gig-lyrics').hidden = !hasSongs;
+      wireArrangements();
+    }
+
+    /* ---------- Arrangements (from a share link) ---------- */
+    // The switch shows the songs as the overview's table or as cards with
+    // their arrangements. A version has its original's arrangements.
+    function wireArrangements() {
+      const views = document.getElementById('gig-show');
+      const buttons = [...views.querySelectorAll('button')];
+      const list = document.getElementById('gig-cards');
+      views.hidden = !hasSongs;
+      list.append(...rows.map((row, i) => {
+        if (row.type === 'break') {
+          const li = document.createElement('li');
+          li.className = 'gig-cards__break';
+          li.innerHTML = '<span class="setlist-break-cell__bar"></span>';
+          return li;
+        }
+        const sheet = sheetFor(row);
+        return window.ArrangementCards.card({
+          id: sheet.based_on ? sheet.based_on.id : row.id,
+          uid: `song-${i}`,
+          title: store.displayTitle(sheet),
+          artist: sheet.artist || '',
+          keyLabel: rowKeyLabel(sheet, row.key),
+        });
+      }));
+      buttons.forEach(btn => btn.addEventListener('click', () => {
+        const cards = btn.dataset.show === 'arrangements';
+        list.hidden = !cards;
+        document.getElementById('gig-table').hidden = cards;
+        buttons.forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
+      }));
+    }
 
     {% if admin %}
     wireShareLink(setlist.id);
@@ -175,7 +316,7 @@
   })();
 
   {% if admin %}
-  // Link: the setlist's share link (/me/setlists/<id>/share), made the first
+  // Share link: the setlist's link for the band (/me/setlists/<id>/share), made the first
   // time. Turn off asks first: the band's link stops working, and Create
   // link then makes a new one.
   function wireShareLink(setlistId) {

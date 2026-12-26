@@ -2,146 +2,55 @@
 {% block title %}Lead Sheets{% endblock %}
 {% block container_class %}container--full container--cards{% endblock %}
 {% block content %}
+{# The repertoire's lead sheets, drawn by static/library.js. New songs are
+   added under Repertoire, so there's no + here. A viewer sees
+   the admin's (read-only), then their own sheets. #}
 {% set admin = request.session.get('role') == 'admin' %}
-{# A viewer sees the admin's drafts and the archive (read-only), then their own sheets. #}
 {% set viewer = request.session.get('role') == 'viewer' %}
 <div class="setlists-toolbar leadsheets-toolbar">
   <h1>Lead Sheets</h1>
-  <input type="search" id="sheet-search" class="leadsheets-search" placeholder="Search title or artist" aria-label="Search lead sheets" autocomplete="off" hidden />
+  <input type="search" id="library-search" class="leadsheets-search" placeholder="Search title or artist" aria-label="Search lead sheets" autocomplete="off" />
 </div>
 
-{% macro own_sheets(title) %}
-<h2 class="sheets-section-title">{{ title }}</h2>
-{% if not admin %}
-<div class="local-note">
-  <p class="muted">Your sheets are saved in this browser only. Export a backup to keep them safe or to move them to another device.</p>
-  <div class="local-note__actions">
-    <button type="button" id="backup-export" class="btn-small">Export backup</button>
-    <button type="button" id="backup-import" class="btn-small">Import</button>
-  </div>
-</div>
-{% endif %}
+<div id="library" class="library library--sheets"></div>
+{% if viewer %}<div id="own-sheets" class="library"></div>{% endif %}
+<p id="library-search-empty" class="muted" hidden>Nothing matches your search.</p>
 
-<span id="drafts-count" class="muted"></span>
-<ul id="drafts-list" class="setlist-cards"></ul>
-<p id="drafts-empty" class="muted" hidden>No sheets yet. <a href="/draft?mode=edit#new">Create New</a> to make one.</p>
-{% endmacro %}
-
-{% if viewer %}
-<h2 class="sheets-section-title">Drafts</h2>
-{% if shared_drafts %}
-<span class="muted">{{ shared_drafts|length }} sheet{{ "" if shared_drafts|length == 1 else "s" }}</span>
-<ul class="setlist-cards">
-  {% for sheet in shared_drafts %}
-  <li class="setlist-card leadsheet-card" data-search="{{ ((sheet.title or 'Untitled') ~ ' ' ~ (sheet.artist or '')) | lower }}">
-    <a href="/drafts/{{ sheet.id }}" class="leadsheet-card__link">
-      <div class="setlist-card__header">
-        <span>{{ sheet.title or 'Untitled' }}</span>
-      </div>
-      {% if sheet.artist %}<div class="leadsheet-card__artist">{{ sheet.artist }}</div>{% endif %}
-    </a>
-  </li>
-  {% endfor %}
-</ul>
-{% else %}
-<p class="muted">No drafts.</p>
-{% endif %}
-{% else %}
-{{ own_sheets("Drafts") }}
-{% endif %}
-
-{% if admin or viewer %}
-<h2 class="sheets-section-title">Archive</h2>
-{% if sheets %}
-<span class="muted">{{ sheets|length }} song{{ "" if sheets|length == 1 else "s" }}</span>
-<ul class="setlist-cards">
-  {% for sheet in sheets %}
-  <li class="setlist-card leadsheet-card" data-search="{{ (sheet.title ~ ' ' ~ (sheet.artist or '')) | lower }}">
-    <a href="/sheets/{{ sheet.id }}" class="leadsheet-card__link">
-      <div class="setlist-card__header">
-        <span>{{ sheet.title }}</span>
-      </div>
-      {% if sheet.artist %}<div class="leadsheet-card__artist">{{ sheet.artist }}</div>{% endif %}
-    </a>
-  </li>
-  {% endfor %}
-</ul>
-{% else %}
-<p class="muted">No lead sheets in the archive yet.</p>
-{% endif %}
-{% endif %}
-
-{% if viewer %}{{ own_sheets("Your sheets") }}{% endif %}
-<p id="sheet-search-empty" class="muted" hidden>No lead sheets match your search.</p>
+{% if not admin %}{% include "_backup.html" %}{% endif %}
 {% endblock %}
 
 {% block scripts %}
+<script>window.LIBRARY = {{ library_json|safe }};</script>
 <script src="/static/user-store.js?v={{ static_version }}"></script>
+<script src="/static/keys.js?v={{ static_version }}"></script>
+<script src="/static/library.js?v={{ static_version }}"></script>
 <script>
-  const store = window.leadsheetStore;
-  const archiveIds = {{ archive_ids_json|safe }};
-  const sheetSearch = document.getElementById('sheet-search');
-
-  // The user's own drafts. Versions made with Customize get no card: they
-  // live under their song, in its Versions box.
-  // Rendered on every pageshow, not just load: coming Back from the editor
-  // can restore this page from the back/forward cache with a stale list.
-  async function renderDrafts() {
-    await store.forgetLostOriginals(archiveIds);
-    const drafts = (await store.list('sheets')).filter(d => !d.based_on);
-    const list = document.getElementById('drafts-list');
-    list.replaceChildren();
-    for (const draft of drafts) {
-      const li = document.createElement('li');
-      li.className = 'setlist-card leadsheet-card';
-      li.dataset.search = `${draft.title} ${draft.artist || ''}`.toLowerCase();
-      const a = document.createElement('a');
-      a.className = 'leadsheet-card__link';
-      a.href = `/draft?mode=edit#${encodeURIComponent(draft.id)}`;
-      const head = document.createElement('div');
-      head.className = 'setlist-card__header';
-      const title = document.createElement('span');
-      title.textContent = store.displayTitle(draft);
-      head.appendChild(title);
-      a.appendChild(head);
-      if (draft.artist) {
-        const artist = document.createElement('div');
-        artist.className = 'leadsheet-card__artist';
-        artist.textContent = draft.artist;
-        a.appendChild(artist);
-      }
-      li.appendChild(a);
-      list.appendChild(li);
+  (async function () {
+    const store = window.leadsheetStore;
+    Library.reloadOnReturn();
+    const filter = Library.wireSearch(document.getElementById('library-search'), document.getElementById('library-search-empty'));
+    if (document.getElementById('backup-export')) {
+      store.wireBackupButtons(
+        document.getElementById('backup-export'),
+        document.getElementById('backup-import'),
+        () => location.reload(),
+      );
     }
-    const count = document.getElementById('drafts-count');
-    count.textContent = drafts.length ? `${drafts.length} sheet${drafts.length === 1 ? '' : 's'}` : '';
-    count.hidden = !drafts.length;
-    document.getElementById('drafts-empty').hidden = drafts.length > 0;
-    sheetSearch.hidden = !document.querySelector('.leadsheet-card');
+    Library.renderSections(document.getElementById('library'), await Library.load(), 'sheet');
+
+    {% if viewer %}
+    // A viewer's own sheets, in their browser. Versions live under their song.
+    await store.forgetLostOriginals(window.LIBRARY.archive.map(s => s.id));
+    const mine = (await store.list('sheets')).filter(s => !s.based_on);
+    if (mine.length) {
+      const el = Library.section('Your own', mine.length);
+      const ul = Object.assign(document.createElement('ul'), { className: 'setlist-cards' });
+      ul.append(...mine.map(s => Library.card(s.title, s.artist, `/draft?mode=edit#${encodeURIComponent(s.id)}`)));
+      el.appendChild(ul);
+      document.getElementById('own-sheets').appendChild(el);
+    }
+    {% endif %}
     filter();
-  }
-
-  function filter() {
-    const terms = sheetSearch.value.toLowerCase().split(/\s+/).filter(Boolean);
-    let shown = 0, total = 0;
-    for (const card of document.querySelectorAll('.leadsheet-card')) {
-      const match = terms.every(t => card.dataset.search.includes(t));
-      card.hidden = !match;
-      total++;
-      if (match) shown++;
-    }
-    document.getElementById('sheet-search-empty').hidden = !total || shown > 0;
-  }
-  sheetSearch.addEventListener('input', filter);
-
-  window.addEventListener('pageshow', renderDrafts);
-  // Only visitors have backup buttons: the admin's sheets are on the server.
-  if (document.getElementById('backup-export')) {
-    store.wireBackupButtons(
-      document.getElementById('backup-export'),
-      document.getElementById('backup-import'),
-      renderDrafts,
-    );
-  }
+  })();
 </script>
 {% endblock %}

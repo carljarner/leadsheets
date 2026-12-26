@@ -1,41 +1,11 @@
 {% extends "base.html" %}
 {% block title %}Setlist{% endblock %}
 {% block container_class %}container--full{% endblock %}
-{% import "_setlist_pdf.html" as pdf %}
-{# The date picker from the James Band intern app's gig form; wired by
-   makeDatePicker() below. #}
-{% macro date_picker(class, title) %}
-<div class="date-picker {{ class }}">
-  <button type="button" class="date-picker__trigger" title="{{ title }}">
-    <span class="date-picker__display muted">No date</span>
-  </button>
-  <div class="date-picker__panel" hidden>
-    <div class="date-picker__header">
-      <button type="button" class="date-picker__nav date-picker__prev" aria-label="Previous month">&lsaquo;</button>
-      <span class="date-picker__month"></span>
-      <button type="button" class="date-picker__nav date-picker__next" aria-label="Next month">&rsaquo;</button>
-    </div>
-    <div class="date-picker__weekdays">
-      <span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span>
-    </div>
-    <div class="date-picker__grid"></div>
-    <button type="button" class="btn-small date-picker__clear" hidden>Clear date</button>
-  </div>
-</div>
-{% endmacro %}
 {% block content %}
 <a href="/setlist" class="back-link">‹ Setlists</a>
-{# The gig page's header (setlist_view.html), so View, Share and PDF stay
-   where Edit, Share and PDF were. #}
-<div class="setlists-toolbar gig-toolbar">
-  <div class="gig-title">
-    <h1 id="gig-name">Untitled setlist</h1>
-    <p id="gig-meta" class="muted"></p>
-  </div>
-  <div class="form-actions gig-actions">
-    <a id="setlist-view" class="btn-small button-link" href="/setlist/view" title="The setlist as a gig: its songs and their arrangements">View</a>
-    {{ pdf.buttons() }}
-  </div>
+<div class="setlist-head">
+  <h1 id="gig-name"></h1>
+  <p id="gig-meta" class="muted"></p>
 </div>
 
 <div class="setlist-layout">
@@ -51,7 +21,7 @@
     {% if request.session.get('role') != 'admin' %}
     <div class="top-box top-box--backup">
       <h2>Backup</h2>
-      <p class="muted">Setlists and your own sheets are saved in this browser only. Export a backup to keep them safe or to move them to another device.</p>
+      <p class="muted">Your setlists, lyrics, lead sheets and repertoire are saved in this browser only. Export a backup to keep them safe or to move them to another device.</p>
       <div class="local-note__actions">
         <button type="button" id="backup-export" class="btn-small">Export backup</button>
         <button type="button" id="backup-import" class="btn-small">Import</button>
@@ -61,31 +31,31 @@
   </div>
 
   <div class="setlist-layout__main">
-    <div class="setlist-name">
-      <div class="setlist-name__row">
-        <input type="text" id="setlist-name" placeholder="Untitled setlist" aria-label="Setlist name" autocomplete="off" />
-        {{ date_picker('setlist-date', "The setlist's date") }}
-        <button type="button" id="setlist-duplicate" class="btn-small" title="Make a copy of this setlist">Duplicate</button>
+    {# The same box as on the setlist's page (setlist_view.html), with View
+       just where Edit is there. #}
+    <div class="gig-songs-view">
+      <div class="top-box__header">
+        <h2>Setlist</h2>
+        <a id="setlist-view" class="button-link btn-small" href="/setlist/view">View</a>
       </div>
-    </div>
-
-    <div class="setlist-wrap">
-      <table class="setlist-table">
-        <thead>
-          <tr>
-            <th></th>
-            <th id="title-header">Title</th>
-            <th>Artist</th>
-            <th>Key</th>
-            <th>Transposed</th>
-            <th></th>
-          </tr>
-        </thead>
-        <tbody id="setlist-body"></tbody>
-        <tbody>
-          <tr class="drop-tail" id="setlist-drop-tail"><td colspan="6"></td></tr>
-        </tbody>
-      </table>
+      <div class="setlist-wrap">
+        <table class="setlist-table">
+          <thead>
+            <tr>
+              <th></th>
+              <th id="title-header">Title</th>
+              <th>Artist</th>
+              <th>Key</th>
+              <th>Transposed</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="setlist-body"></tbody>
+          <tbody>
+            <tr class="drop-tail" id="setlist-drop-tail"><td colspan="6"></td></tr>
+          </tbody>
+        </table>
+      </div>
     </div>
 
     <div class="setlist-break-source" id="break-source" draggable="true" title="Drag into the setlist to mark a pause between sets">
@@ -100,8 +70,6 @@
   </div>
 </div>
 
-{# Styled like the editor's confirm dialog; its own ids, since the editor's
-   markup (with the editor's dialog) is on this page too, off screen. #}
 <div id="setlist-confirm" class="modal-overlay" hidden>
   <div class="modal-box modal-box--centered modal-box--confirm">
     <p id="setlist-confirm-text"></p>
@@ -112,31 +80,12 @@
   </div>
 </div>
 
-{# Duplicate: the copy needs a name and a date of its own. #}
-<div id="setlist-duplicate-modal" class="modal-overlay" hidden>
-  <div class="modal-box modal-box--centered duplicate-box">
-    <p>Duplicate setlist</p>
-    <label class="field">
-      <span>Name</span>
-      <input type="text" id="duplicate-name" autocomplete="off" maxlength="120" />
-    </label>
-    <div class="field">
-      <span>Date</span>
-      {{ date_picker('duplicate-date', "The new setlist's date") }}
-    </div>
-    <p id="duplicate-error" class="duplicate-error" hidden></p>
-    <div class="modal-actions">
-      <button type="button" id="duplicate-cancel" class="btn-small">Cancel</button>
-      <button type="button" id="duplicate-ok" class="primary btn-small">Duplicate</button>
-    </div>
-  </div>
-</div>
-
-{{ pdf.render_area() }}
 {% endblock %}
 
 {% block scripts %}
-{{ pdf.scripts(sheet_json) }}
+<script src="/static/user-store.js?v={{ static_version }}"></script>
+<script src="/static/keys.js?v={{ static_version }}"></script>
+<script src="/static/setlist-pdf.js?v={{ static_version }}"></script>
 <script>
   (async function () {
     const store = window.leadsheetStore;
@@ -148,234 +97,74 @@
     const mine = await store.list('sheets');
     const mineById = new Map(mine.map(s => [s.id, s]));
 
-    const { readKey, keyList, originalKey } = window.SetlistPdf;
+    const { readKey, keyList, originalKey, longDate } = window.SetlistPdf;
 
     /* ---------- State, kept by static/user-store.js ---------- */
-    // A setlist is { id, name, rows }. Rows are { type: 'song', id, key },
-    // plus source: 'local' for one of the user's own sheets, or
-    // { type: 'break' }. Setlists are kept by static/user-store.js; `uid` is
-    // only for the page and isn't stored. The URL's #fragment names the
-    // setlist open (#new for a new one).
+    // A setlist is { id, name, date, notes, rows }. This page changes the
+    // rows: { type: 'song', id, key }, plus source: 'local' for one of the
+    // user's own sheets, or { type: 'break' }. The rest is changed on the
+    // setlist's page (/setlist/view). `uid` is only for the page and isn't
+    // stored. The URL's #fragment names the setlist (#new for a new one).
     let uidCounter = 0;
     function nextUid() { return 'row-' + (uidCounter++); }
     function sheetFor(row) { return row.source === 'local' ? mineById.get(row.id) : byId.get(row.id); }
     function rowKey(row) { return `${row.source || 'archive'}:${row.id}`; }
 
-    // The setlist on screen; `stored` is false until its first save, so
-    // opening the page or pressing New doesn't leave empty setlists behind.
-    let current = null;
-    let songs = [];
-    const nameInput = document.getElementById('setlist-name');
-
-    function blankSetlist() {
-      return { id: store.newId('setlists'), name: '', date: '', rows: [], stored: false };
-    }
-
-    /* ---------- The setlist's date ---------- */
-    // The James Band intern app's date picker (its gig form), in English and
-    // with a way back to no date. Dates are stored as "YYYY-MM-DD".
-    function makeDatePicker(picker) {
-      const part = name => picker.querySelector(`.date-picker__${name}`);
-      const trigger = part('trigger');
-      const display = part('display');
-      const panel = part('panel');
-      const monthLabel = part('month');
-      const grid = part('grid');
-      const clearBtn = part('clear');
-      const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July',
-        'August', 'September', 'October', 'November', 'December'];
-
-      function parseISO(value) {
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(value || '')) return null;
-        const [y, m, d] = value.split('-').map(Number);
-        return new Date(y, m - 1, d);
-      }
-      function toISO(date) {
-        const y = date.getFullYear();
-        const m = String(date.getMonth() + 1).padStart(2, '0');
-        const d = String(date.getDate()).padStart(2, '0');
-        return `${y}-${m}-${d}`;
-      }
-      function formatDisplay(date) {
-        return `${date.getDate()} ${MONTHS[date.getMonth()]} ${date.getFullYear()}`;
-      }
-
-      let selected = null;
-      let viewDate = new Date();
-      let onChange = () => {};
-
-      function close() {
-        panel.hidden = true;
-        picker.classList.remove('open');
-      }
-      function showSelected() {
-        display.textContent = selected ? formatDisplay(selected) : 'No date';
-        display.classList.toggle('muted', !selected);
-        clearBtn.hidden = !selected;
-      }
-
-      function render() {
-        monthLabel.textContent = `${MONTHS[viewDate.getMonth()]} ${viewDate.getFullYear()}`;
-        grid.innerHTML = '';
-        const firstOfMonth = new Date(viewDate.getFullYear(), viewDate.getMonth(), 1);
-        const startOffset = (firstOfMonth.getDay() + 6) % 7; // Monday-first
-        const daysInMonth = new Date(viewDate.getFullYear(), viewDate.getMonth() + 1, 0).getDate();
-        const today = toISO(new Date());
-        for (let i = 0; i < startOffset; i++) grid.appendChild(document.createElement('span'));
-        for (let day = 1; day <= daysInMonth; day++) {
-          const cellDate = new Date(viewDate.getFullYear(), viewDate.getMonth(), day);
-          const btn = document.createElement('button');
-          btn.type = 'button';
-          btn.textContent = day;
-          btn.className = 'date-picker__day';
-          if (selected && toISO(cellDate) === toISO(selected)) btn.classList.add('is-selected');
-          if (toISO(cellDate) === today) btn.classList.add('is-today');
-          btn.addEventListener('click', () => {
-            selected = cellDate;
-            showSelected();
-            close();
-            render();
-            onChange(toISO(cellDate));
-          });
-          grid.appendChild(btn);
-        }
-      }
-
-      trigger.addEventListener('click', () => {
-        const opening = panel.hidden;
-        panel.hidden = !opening;
-        picker.classList.toggle('open', opening);
-      });
-      part('prev').addEventListener('click', () => {
-        viewDate.setMonth(viewDate.getMonth() - 1);
-        render();
-      });
-      part('next').addEventListener('click', () => {
-        viewDate.setMonth(viewDate.getMonth() + 1);
-        render();
-      });
-      clearBtn.addEventListener('click', () => {
-        selected = null;
-        showSelected();
-        close();
-        render();
-        onChange('');
-      });
-      document.addEventListener('click', e => {
-        if (!picker.contains(e.target)) close();
-      });
-      // Esc closes just the panel, not a dialog it's in.
-      document.addEventListener('keydown', e => {
-        if (e.key === 'Escape' && !panel.hidden) { e.stopImmediatePropagation(); close(); trigger.focus(); }
-      });
-
-      return {
-        // Shows `value` ("YYYY-MM-DD" or '') without calling onChange.
-        set(value) {
-          selected = parseISO(value);
-          viewDate = selected ? new Date(selected.getFullYear(), selected.getMonth(), 1) : new Date();
-          viewDate.setDate(1);
-          close();
-          showSelected();
-          render();
-        },
-        get() { return selected ? toISO(selected) : ''; },
-        onChange(fn) { onChange = fn; },
-        format(value) { const d = parseISO(value); return d ? formatDisplay(d) : ''; },
-        focus() { trigger.focus(); },
-        markError(on) { trigger.classList.toggle('date-picker__trigger--error', on); },
-      };
-    }
-    const datePicker = makeDatePicker(document.querySelector('.setlist-date'));
-
+    const hashId = decodeURIComponent(location.hash.slice(1));
+    const found = hashId && hashId !== 'new' ? await store.get('setlists', hashId) : null;
+    const setlist = found || { id: store.newId('setlists'), name: '', date: '', notes: '', rows: [] };
+    // False until its first save, so opening a new one doesn't leave an
+    // empty setlist behind.
+    let stored = !!found;
     // Sheets deleted since are dropped; a key that no longer fits the sheet
     // (its key was changed) falls back to the sheet's own.
-    function openSetlist(setlist) {
-      current = { id: setlist.id, created_at: setlist.created_at, stored: setlist.stored !== false };
-      nameInput.value = setlist.name || '';
-      datePicker.set(setlist.date || '');
-      songs = (setlist.rows || []).filter(r => r.type === 'break' || sheetFor(r)).map(r => {
-        if (r.type === 'break') return { uid: nextUid(), type: 'break' };
-        const sheet = sheetFor(r);
-        const sheetKey = readKey(sheet.key);
-        const fits = sheetKey && keyList(sheetKey.minor).includes(r.key);
-        const song = { uid: nextUid(), type: 'song', id: r.id, key: fits ? r.key : originalKey(sheet) };
-        if (r.source === 'local') song.source = 'local';
-        return song;
-      });
-      showUrl();
-    }
+    let songs = (setlist.rows || []).filter(r => r.type === 'break' || sheetFor(r)).map(r => {
+      if (r.type === 'break') return { uid: nextUid(), type: 'break' };
+      const sheet = sheetFor(r);
+      const sheetKey = readKey(sheet.key);
+      const fits = sheetKey && keyList(sheetKey.minor).includes(r.key);
+      const song = { uid: nextUid(), type: 'song', id: r.id, key: fits ? r.key : originalKey(sheet) };
+      if (r.source === 'local') song.source = 'local';
+      return song;
+    });
+    const title = () => String(setlist.name || '').trim() || (stored ? 'Untitled setlist' : 'New setlist');
 
-    // The URL names the setlist once it's saved, so a reload or the gig
-    // page opens it; until then it stays #new, and View has nothing to show.
-    // The heading reads like the gig page's.
+    // The URL names the setlist once it's saved, so a reload or its page
+    // opens it; until then both stay #new. The heading sums it up.
     const viewLink = document.getElementById('setlist-view');
-    function showUrl() {
-      const hash = current.stored ? `#${encodeURIComponent(current.id)}` : '#new';
+    function showState() {
+      const hash = stored ? `#${encodeURIComponent(setlist.id)}` : '#new';
       if (location.hash !== hash) history.replaceState(null, '', hash);
-      viewLink.classList.toggle('is-disabled', !current.stored);
-      viewLink.href = `/setlist/view#${encodeURIComponent(current.id)}`;
+      viewLink.href = `/setlist/view${hash}`;
       const count = songs.filter(s => s.type === 'song').length;
-      document.getElementById('gig-name').textContent = nameInput.value.trim() || 'Untitled setlist';
+      document.getElementById('gig-name').textContent = title();
       document.getElementById('gig-meta').textContent = [
-        window.SetlistPdf.longDate(datePicker.get()) || 'No date',
+        longDate(setlist.date) || 'No date',
         `${count} song${count === 1 ? '' : 's'}`,
       ].join(' · ');
     }
 
-    async function save() {
+    let saving = Promise.resolve();
+    function save() {
       const rows = songs.map(({ uid, ...rest }) => rest);
-      const date = datePicker.get();
-      if (current.stored || rows.length || nameInput.value.trim() || date) {
-        try {
-          await store.save('setlists', current.id, { name: nameInput.value, date, rows, created_at: current.created_at });
-          current.stored = true;
-        } catch (err) { /* storage blocked or full: the setlist just isn't kept */ }
+      if (stored || rows.length) {
+        saving = store.save('setlists', setlist.id, { ...setlist, rows })
+          .then(() => { stored = true; }, () => { /* storage blocked or full: the setlist just isn't kept */ })
+          .then(showState);
       }
-      showUrl();
+      showState();
     }
-
-    function switchTo(setlist) {
-      openSetlist(setlist);
-      renderAll();
-    }
-
-    // Duplicate asks for the copy's name and date (both needed), then opens it.
-    const dupModal = document.getElementById('setlist-duplicate-modal');
-    const dupName = document.getElementById('duplicate-name');
-    const dupError = document.getElementById('duplicate-error');
-    const dupDate = makeDatePicker(dupModal.querySelector('.duplicate-date'));
-    function showDupError(text) {
-      dupError.textContent = text;
-      dupError.hidden = !text;
-    }
-    function closeDuplicate() { dupModal.hidden = true; }
-    document.getElementById('setlist-duplicate').addEventListener('click', () => {
-      dupName.value = `${nameInput.value.trim() || 'Setlist'} (copy)`;
-      dupDate.set('');
-      dupDate.markError(false);
-      showDupError('');
-      dupModal.hidden = false;
-      dupName.focus();
-      dupName.select();
+    // The setlist's page must have the last change in it, and a new setlist
+    // isn't there at all before its first save.
+    viewLink.addEventListener('click', async e => {
+      if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+      e.preventDefault();
+      await saving;
+      location.href = viewLink.href;
     });
-    dupDate.onChange(value => { if (value) { dupDate.markError(false); showDupError(''); } });
-    function duplicate() {
-      const name = dupName.value.trim();
-      const date = dupDate.get();
-      dupDate.markError(!date);
-      if (!name) { showDupError('Give the new setlist a name.'); dupName.focus(); return; }
-      if (!date) { showDupError('Pick a date for the new setlist.'); dupDate.focus(); return; }
-      closeDuplicate();
-      switchTo({ id: store.newId('setlists'), name, date, rows: songs.map(({ uid, ...rest }) => rest), stored: false });
-    }
-    document.getElementById('duplicate-ok').addEventListener('click', duplicate);
-    document.getElementById('duplicate-cancel').addEventListener('click', closeDuplicate);
-    dupName.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); duplicate(); } });
-    dupModal.addEventListener('click', e => { if (e.target === dupModal) closeDuplicate(); });
-    document.addEventListener('keydown', e => {
-      if (e.key === 'Escape' && !dupModal.hidden) closeDuplicate();
-    });
+    // Coming Back can show the page as it was left, before what was changed
+    // on the setlist's page since; its next save would undo that.
+    window.addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
 
     // The page's confirm dialog: resolves true on Delete, false on Cancel, a
     // click outside the box or Esc.
@@ -401,20 +190,12 @@
     });
 
     document.getElementById('setlist-delete').addEventListener('click', async () => {
-      if (!await askConfirm(`Delete "${nameInput.value.trim() || 'Untitled setlist'}"?`)) return;
-      if (current.stored) {
-        try { await store.remove('setlists', current.id); } catch (err) { /* storage blocked */ }
+      if (!await askConfirm(`Delete "${title()}"?`)) return;
+      if (stored) {
+        try { await store.remove('setlists', setlist.id); } catch (err) { /* storage blocked */ }
       }
       location.href = '/setlist';
     });
-
-    {
-      const hashId = decodeURIComponent(location.hash.slice(1));
-      const stored = hashId && hashId !== 'new' ? await store.get('setlists', hashId) : null;
-      openSetlist(stored || blankSetlist());
-    }
-    nameInput.addEventListener('input', save);
-    datePicker.onChange(save);
 
     /* ---------- Picking sheets ---------- */
     const pickListEl = document.getElementById('sheet-pick-list');
@@ -792,13 +573,6 @@
         () => location.reload(),
       );
     }
-
-    /* ---------- PDF ---------- */
-    window.SetlistPdf.wirePdf({
-      current: () => ({ name: nameInput.value, date: datePicker.get(), rows: songs.map(({ uid, ...rest }) => rest) }),
-      loadSheet: row => window.SetlistPdf.loadSheet(store, row, store.displayTitle(sheetFor(row))),
-      displayTitle: store.displayTitle,
-    });
   })();
 </script>
 {% endblock %}

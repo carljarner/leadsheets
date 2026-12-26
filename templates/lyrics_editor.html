@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% block title %}Lyrics{% endblock %}
+{% block container_class %}container--full{% endblock %}
+{% block content %}
+{# The lyrics editor (static/lyrics-editor.js), which loads the user's own
+   lyrics by the id in the URL's #fragment. A viewer gets the admin's with
+   the page (doc_json) and only reads them. #}
+<a href="/lyrics" class="back-link no-print">‹ Lyrics</a>
+<p id="lyrics-missing" class="muted" hidden>These lyrics aren't saved {{ 'any more' if request.session.get('role') == 'admin' else 'in this browser' }}.</p>
+
+<div id="lyrics-layout" class="lyrics-page{{ ' is-read-only' if read_only }}" hidden>
+  {# Phones only (body.lyrics-viewer): read only, like a lead sheet's phone
+     viewer: the song with a PDF button, the page, and Share below. #}
+  <div class="viewer-bar only-viewer no-print">
+    <div class="viewer-bar__text">
+      <div id="viewer-title" class="viewer-bar__title"></div>
+      <div id="viewer-artist" class="viewer-bar__artist"></div>
+    </div>
+    <button type="button" id="viewer-pdf-btn" class="primary">PDF</button>
+  </div>
+
+  {# Laid out like the lead sheet page (_leadsheet_editor_body.html): the
+     tools on the left, the page, and links and tips on the right. #}
+  <div class="editor-layout lyrics-editor-layout">
+    <div class="editor-palette editor-palette--left no-print">
+      <div class="edit-box lyrics-format edit-only" role="toolbar" aria-label="Lyrics formatting">
+        <div class="eb-head"><span class="eb-head-title">Format</span></div>
+        <div class="eb-seg mode-seg">
+          <button type="button" class="eb-btn lyrics-tool eb-btn--on" data-block="line" aria-pressed="true" title="Normal text (⌘⌥0 / Ctrl+Alt+0)">Text</button>
+          <button type="button" class="eb-btn lyrics-tool lyrics-tool--section" data-block="section" aria-pressed="false" title="Section heading, e.g. Verse 1, Chorus, Bridge (⌘⌥1 / Ctrl+Alt+1)">Section</button>
+        </div>
+        <div class="eb-seg mode-seg">
+          <button type="button" class="eb-btn lyrics-tool" data-hl="blue" title="Highlight blue (press again to remove)"><span class="lyrics-swatch lyrics-swatch--blue" aria-hidden="true"></span>Blue</button>
+          <button type="button" class="eb-btn lyrics-tool" data-hl="red" title="Highlight red (press again to remove)"><span class="lyrics-swatch lyrics-swatch--red" aria-hidden="true"></span>Red</button>
+          <button type="button" class="eb-btn lyrics-tool" data-hl="" title="Remove highlighting">Clear</button>
+        </div>
+      </div>
+      <button type="button" id="lyrics-print" class="btn-small practice-print">Print</button>
+      <button type="button" id="lyrics-delete" class="btn-small practice-print danger edit-only" hidden>Delete</button>
+      <div id="lyrics-status" class="eb-hint save-status lyrics-status edit-only" role="status"></div>
+    </div>
+
+    <div class="page-column">
+      <div id="lyrics-page-box" class="lyrics-page-box">
+        <article id="lyrics-sheet" class="lyrics-sheet">
+          <header class="lyrics-head">
+            <div class="lyrics-head__center">
+              <div id="lyrics-title" class="lyrics-field lyrics-title" contenteditable="plaintext-only" spellcheck="false" data-placeholder="Song title" role="textbox" aria-label="Song title"></div>
+              <div id="lyrics-artist" class="lyrics-field lyrics-artist" contenteditable="plaintext-only" spellcheck="false" data-placeholder="Artist" role="textbox" aria-label="Artist"></div>
+            </div>
+            <label id="lyrics-key" class="lyrics-key">Key: <span id="lyrics-key-slot"></span></label>
+          </header>
+          <div id="lyrics-body" class="lyrics-body" contenteditable="true" spellcheck="false" data-placeholder="Write the lyrics here…" role="textbox" aria-multiline="true" aria-label="Lyrics"></div>
+        </article>
+      </div>
+      <p id="lyrics-long-note" class="muted lyrics-note no-print" hidden>Longer than one page: printed, it continues on page 2.</p>
+    </div>
+
+    <div class="editor-palette editor-palette--side lyrics-side no-print">
+      {# The song's links, from its lead sheet. #}
+      <div id="lyrics-links" class="edit-box practice-box" hidden>
+        <div class="eb-head"><span class="eb-head-title">Links</span></div>
+        <div class="practice-links"></div>
+      </div>
+      <div class="edit-box lyrics-tips edit-only">
+        <div class="eb-head"><span class="eb-head-title">Tips</span></div>
+        <ul>
+          <li>Type <b>[Chorus]</b> on its own line and press Enter to make it a section.</li>
+          <li>Select text and pick <b>Blue</b> or <b>Red</b> to highlight it. Pick it again to remove it.</li>
+          <li>Press <b>⌘Enter</b> (Ctrl+Enter) to start the right column at that line. Press it there again to remove it.</li>
+          <li>Pasting from a Google Doc keeps its headings and highlights.</li>
+          <li>Changes save by themselves.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <div id="viewer-share" class="viewer-share only-viewer no-print" hidden>
+    <button type="button" id="viewer-share-btn" class="primary">Share</button>
+  </div>
+</div>
+
+<div id="delete-modal" class="modal-overlay" hidden>
+  <div class="modal-box modal-box--centered modal-box--confirm" role="dialog" aria-modal="true" aria-labelledby="delete-text">
+    <p id="delete-text"></p>
+    <div class="modal-actions">
+      <button type="button" class="btn-small modal-cancel">Cancel</button>
+      <button type="button" id="delete-ok" class="danger btn-small">Delete</button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  window.LIBRARY = {{ library_json|safe }};
+  window.READ_ONLY = {{ 'true' if read_only else 'false' }};
+  window.LYRICS_DOC = {{ doc_json|safe }};
+  window.LYRICS_LINKS = {{ links_json|safe }};
+</script>
+<script src="/static/ui.js?v={{ static_version }}"></script>
+<script src="/static/user-store.js?v={{ static_version }}"></script>
+<script src="/static/keys.js?v={{ static_version }}"></script>
+<script src="/static/library.js?v={{ static_version }}"></script>
+<script src="/static/lyrics-render.js?v={{ static_version }}"></script>
+<script src="/static/lyrics-editor.js?v={{ static_version }}"></script>
+{% endblock %}

@@ -20,10 +20,14 @@
 {% endblock %}
 
 {% block scripts %}
+<script>window.LIBRARY = {{ library_json|safe }};</script>
 <script src="/static/user-store.js?v={{ static_version }}"></script>
+<script src="/static/keys.js?v={{ static_version }}"></script>
+<script src="/static/library.js?v={{ static_version }}"></script>
 <script>
   // The sheet's id is in the URL's #fragment; the sheet is in the user's
-  // store (static/user-store.js). #new opens a new sheet that isn't stored until its first save.
+  // store (static/user-store.js). #new opens a new sheet that isn't stored
+  // until its first save, with ?song=<id> one for that repertoire song.
   // The editor reads these two globals once its script loads.
   window.LEADSHEET_CONFIG = {{ config_json|safe }};
   // Following a link to another of the user's sheets only changes the
@@ -34,11 +38,19 @@
   let leadsheetId = '';
   (async function () {
     const store = window.leadsheetStore;
-    await store.forgetLostOriginals({{ archive_ids_json|safe }});
+    await store.forgetLostOriginals(window.LIBRARY.archive.map(s => s.id));
     const hashId = decodeURIComponent(location.hash.slice(1));
-    initialSheet = hashId === 'new'
-      ? { id: store.newId('sheets'), title: 'Title', artist: 'Artist', key: '', elements: [] }
-      : hashId ? await store.get('sheets', hashId) : null;
+    const isNew = hashId === 'new';
+    let song = null;
+    if (isNew) {
+      initialSheet = { id: store.newId('sheets'), title: 'Title', artist: 'Artist', key: '', elements: [] };
+      const songId = new URLSearchParams(location.search).get('song');
+      // (A viewer looks at the admin's songs, which their own sheets aren't for.)
+      song = songId && !Library.readOnly ? await store.get('repertoire', songId) : null;
+      if (song) Object.assign(initialSheet, { title: song.title, artist: song.artist, key: song.key });
+    } else {
+      initialSheet = hashId ? await store.get('sheets', hashId) : null;
+    }
     if (!initialSheet) {
       document.getElementById('draft-editor').hidden = true;
       document.getElementById('draft-missing').hidden = false;
@@ -65,6 +77,13 @@
     const editorScript = document.createElement('script');
     editorScript.src = '/static/leadsheet-editor.js?v={{ static_version }}';
     document.body.appendChild(editorScript);
+
+    // A sheet made for a song is connected to it by its first save.
+    document.addEventListener('leadsheets:saved', e => {
+      if (!song || e.detail.kind !== 'sheets' || e.detail.id !== leadsheetId) return;
+      Library.connectNew('sheet', { id: leadsheetId, source: 'local' }, song);
+      song = null;
+    });
   })();
 </script>
 {% endblock %}

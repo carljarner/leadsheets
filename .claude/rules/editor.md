@@ -66,7 +66,9 @@ setlist pages for PDFs, and **copied unchanged into MatRevy**
   pages' `_setlist_pdf.html`, MatRevy's hidden iframe) the script only
   exposes `window.buildLeadSheetBundle(plan, onProgress)` →
   `{pages:[{sheet, semitones, flats}], sets, subtitle, filename}` → a PDF
-  `File`. MatRevy calls it too, so keep the signature.
+  `File`. Pages that carry a `set` number get a "Set 1", "Set 2" page before
+  each set. MatRevy calls it too, so keep the signature. Live mode uses
+  `window.renderLeadSheetMarkup(page)` → one page as SVG markup.
 - **"Saved in" box** (admin): a draft moves into the archive one way only; a
   version of an archive sheet replaces its original; the draft's
   arrangements follow it (`POST /arrangements/<draft>/move` before the

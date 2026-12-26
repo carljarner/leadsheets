@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Lyrics{% endblock %}
+{% block container_class %}container--full container--cards{% endblock %}
+{% block content %}
+{# The repertoire's lyrics, drawn by static/library.js. New songs are added
+   under Repertoire, so there's no + here. A viewer sees the
+   admin's, read-only. #}
+<div class="setlists-toolbar leadsheets-toolbar">
+  <h1>Lyrics</h1>
+  <input type="search" id="library-search" class="leadsheets-search" placeholder="Search title or artist" aria-label="Search lyrics" autocomplete="off" />
+</div>
+
+<div id="library" class="library library--lyrics"></div>
+<p id="library-search-empty" class="muted" hidden>Nothing matches your search.</p>
+
+{% if not request.session.get('role') %}{% include "_backup.html" %}{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>window.LIBRARY = {{ library_json|safe }};</script>
+<script src="/static/user-store.js?v={{ static_version }}"></script>
+<script src="/static/keys.js?v={{ static_version }}"></script>
+<script src="/static/library.js?v={{ static_version }}"></script>
+<script>
+  (async function () {
+    Library.reloadOnReturn();
+    const filter = Library.wireSearch(document.getElementById('library-search'), document.getElementById('library-search-empty'));
+    if (document.getElementById('backup-export')) {
+      window.leadsheetStore.wireBackupButtons(
+        document.getElementById('backup-export'),
+        document.getElementById('backup-import'),
+        () => location.reload(),
+      );
+    }
+    Library.renderSections(document.getElementById('library'), await Library.load(), 'lyrics');
+    filter();
+  })();
+</script>
+{% endblock %}

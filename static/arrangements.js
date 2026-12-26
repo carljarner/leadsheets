@@ -1,39 +1,37 @@
 /* Arrangements (arrangements.html): sheet music for each archive sheet,
    ported from MatRevy's Bandet -> Arkiv tab.
 
-   One card per lead sheet of the admin's (drafts, then the archive), never
-   made here: a new card comes with a new sheet. An open card first links
-   to the lead sheet and its versions (they open in Practice mode), then lists its folders ("MatRevy 26 - 0.5 op", ...), each
-   collapsible with its own files. Files go only in folders.
+   One card per repertoire song, under Repertoire when it has files and
+   Missing when it hasn't, then one per lead sheet that isn't connected to a
+   song (static/library.js). Cards are never made here: a new one comes with
+   a new song or sheet. The files belong to the song's lead sheet; a
+   song without one keeps them under its own id until it gets one (see
+   arrangements.py). An open card lists its folders
+   ("MatRevy 26 - 0.5 op", ...), each collapsible with its own files. Files
+   go only in folders.
 
-   The page gets the archive and every folder as JSON; each write answers
-   with what changed, so nothing is fetched again. Built with
-   createElement/textContent only, never innerHTML.
+   The page gets every folder as JSON; each write answers with what changed,
+   so nothing is fetched again. Built with createElement/textContent only,
+   never innerHTML.
 
-   The setlist's gig page (setlist_view.html) shows the same cards,
-   read-only, one per song: it sets window.ARRANGEMENTS without sheets and
-   builds them with window.ArrangementCards.card(entry). Its entries also
-   carry `uid` (the card, as a song can be in a setlist twice), `foldersOf`
-   (whose arrangements: a version shows its original's), `charts` ([title,
-   href] pairs, in place of the sheet and its versions), `position` and
-   `keyLabel` (the key it's played in). A share link's gig page (/gig/<token>)
-   also sets `baseUrl`, where its files are fetched from. */
+   An entry is { id, title, artist }, id being whose arrangements it shows.
+
+   A share link's page (setlist_view.html) shows the same cards, read-only,
+   one per song in the setlist, built with window.ArrangementCards.card(entry).
+   Those entries also carry `uid` (the card's own key, as two songs can have
+   the same arrangements) and `keyLabel` (the key it's played in), and the
+   page sets `baseUrl`, where the files are fetched from. */
 
 (function () {
   'use strict';
 
   // A viewer (canEdit false) only opens and downloads.
-  const { sheets, folders: foldersBySheet, maxMb, canEdit, baseUrl = '/arrangements' } = window.ARRANGEMENTS;
+  const { folders: foldersBySheet, maxMb, canEdit, baseUrl = '/arrangements' } = window.ARRANGEMENTS;
   const ALLOWED_EXTS = ['pdf', 'mscz', 'mscx'];
   const OPEN_KEY = 'arrangements-open';
 
-  const lists = {
-    drafts: document.getElementById('arr-drafts'),
-    archive: document.getElementById('arr-archive'),
-  };
-  const search = document.getElementById('arr-search');
-  // The Arrangements page itself, rather than the gig page's cards.
-  const onPage = !!lists.drafts;
+  // The Arrangements page itself; not there on a share link's page.
+  const page = document.getElementById('arr-library');
 
   // Open folders are remembered in this browser; open cards only until
   // the page is left, so every card starts closed.
@@ -70,9 +68,8 @@
     return b;
   }
 
-  // A card's own key, and whose arrangements it shows.
+  // What tells a card from the others.
   function cardKey(sheet) { return sheet.uid || sheet.id; }
-  function ownerId(sheet) { return sheet.foldersOf || sheet.id; }
 
   function folders(sheetId) {
     if (!foldersBySheet[sheetId]) foldersBySheet[sheetId] = [];
@@ -193,16 +190,43 @@
   }
 
   /* ---------- cards ---------- */
-  function render() {
-    for (const [section, ul] of Object.entries(lists)) {
-      const own = sheets.filter(s => !!s.draft === (section === 'drafts'));
-      ul.replaceChildren(...own.map(buildCard));
-      const noun = section === 'drafts' ? 'sheet' : 'song';
-      document.getElementById(`arr-${section}-count`).textContent = own.length ? `${own.length} ${noun}${own.length === 1 ? '' : 's'}` : '';
-      document.getElementById(`arr-${section}-empty`).hidden = own.length > 0;
-    }
-    search.hidden = !sheets.length;
-    filter();
+  // The page's entries, in its sections. A song's card stays in its section
+  // until the next visit, also when its first file is uploaded, so it doesn't
+  // jump away while it's being filled.
+  function sectionsOf(library) {
+    const songs = library.songs.map(song => {
+      const sheet = Library.docOf(library, 'sheet', song);
+      // A song connected by its title just now: the server moved its files
+      // to the sheet after this page was made.
+      if (sheet && foldersBySheet[song.id]) {
+        foldersBySheet[sheet.id] = folders(sheet.id).concat(foldersBySheet[song.id]);
+        delete foldersBySheet[song.id];
+      }
+      return { id: (sheet || song).id, title: song.title, artist: song.artist };
+    });
+    const hasFiles = entry => folders(entry.id).some(f => f.files.length);
+    return {
+      has: songs.filter(hasFiles),
+      missing: songs.filter(entry => !hasFiles(entry)),
+      unlinked: Library.sections(library, 'sheet').unlinked
+        .map(sheet => ({ id: sheet.id, title: sheet.title, artist: sheet.artist })),
+    };
+  }
+
+  function render(library) {
+    const { has, missing, unlinked } = sectionsOf(library);
+    const add = (title, entries, opts) => {
+      const section = Library.section(title, entries.length, opts);
+      if (entries.length) {
+        const ul = mk('ul', 'setlist-cards arr-cards');
+        ul.append(...entries.map(buildCard));
+        section.appendChild(ul);
+      }
+      page.appendChild(section);
+    };
+    add('Repertoire', has, { empty: library.songs.length ? 'No repertoire song has arrangements yet.' : Library.NO_SONGS });
+    if (library.songs.length) add('Missing', missing, { empty: 'Every repertoire song has arrangements.' });
+    if (unlinked.length) add('Not connected', unlinked, { hint: 'Lead sheets not connected to a song.' + (canEdit ? ' Add their songs under Repertoire.' : '') });
   }
 
   function rerenderCard(sheet) {
@@ -210,30 +234,18 @@
     if (node) node.replaceWith(buildCard(sheet));
   }
 
-  // Hides cards in place rather than rebuilding them, so typing keeps focus.
-  function filter() {
-    const terms = search.value.toLowerCase().split(/\s+/).filter(Boolean);
-    let shown = 0;
-    for (const card of document.querySelectorAll('.arr-card')) {
-      card.hidden = !terms.every(t => card.dataset.search.includes(t));
-      if (!card.hidden) shown++;
-    }
-    document.getElementById('arr-search-empty').hidden = !sheets.length || shown > 0;
-  }
-  if (onPage) search.addEventListener('input', filter);
-
   function buildCard(sheet) {
     const key = cardKey(sheet);
     const isOpen = open.cards.has(key);
-    const li = mk('li', 'setlist-card arr-card' + (isOpen ? ' arr-card--open' : ''));
+    const hasFiles = folders(sheet.id).some(f => f.files.length);
+    const li = mk('li', 'setlist-card arr-card' + (isOpen ? ' arr-card--open' : '') + (hasFiles ? '' : ' arr-card--empty'));
     li.dataset.id = key;
-    li.dataset.search = `${sheet.title} ${sheet.artist || ''} ${(sheet.versions || []).map(v => v.title).join(' ')}`.toLowerCase();
+    li.dataset.search = `${sheet.title} ${sheet.artist || ''}`.toLowerCase();
 
     const head = mk('button', 'arr-card__head');
     head.type = 'button';
     head.setAttribute('aria-expanded', String(isOpen));
     head.appendChild(mk('span', 'arr-chevron', isOpen ? '▾' : '▸'));
-    if (sheet.position) head.appendChild(mk('span', 'arr-position', `${sheet.position}.`));
     // One line each, cut short with "…"; the full text shows on hover.
     head.title = sheet.artist ? `${sheet.title} – ${sheet.artist}` : sheet.title;
     const titles = mk('span', 'arr-card__titles');
@@ -253,25 +265,9 @@
     if (!isOpen) return li;
 
     const body = mk('div', 'arr-card__body');
-    // The lead sheet itself, first, then its versions ("Song (MatRevy 26)",
-    // drafts all): each opens in Practice mode. A viewer sees the admin's
-    // drafts read-only at /drafts/<id>.
-    const draftHref = id => canEdit ? `/draft#${encodeURIComponent(id)}` : `/drafts/${encodeURIComponent(id)}`;
-    const charts = sheet.charts || [[sheet.title, sheet.draft ? draftHref(sheet.id) : `/sheets/${encodeURIComponent(sheet.id)}`]]
-      .concat(sheet.versions.map(v => [v.title, draftHref(v.id)]));
-    for (const [title, href] of charts) {
-      const sheetRow = mk('div', 'arr-sheet-row');
-      sheetRow.appendChild(mk('span', 'arr-kind arr-kind--sheet', 'Chart'));
-      const link = mk('a', 'arr-sheet-link', title);
-      link.href = href;
-      link.title = 'Open the lead sheet in Practice mode';
-      sheetRow.appendChild(link);
-      body.appendChild(sheetRow);
-    }
-
-    for (const folder of folders(ownerId(sheet))) body.appendChild(buildFolder(sheet, folder));
+    for (const folder of folders(sheet.id)) body.appendChild(buildFolder(sheet, folder));
     if (!canEdit) {
-      if (!folders(ownerId(sheet)).length) body.appendChild(mk('p', 'muted arr-folder__empty', 'No arrangements yet.'));
+      if (!folders(sheet.id).length) body.appendChild(mk('p', 'muted arr-folder__empty', 'No arrangements yet.'));
       li.appendChild(body);
       return li;
     }
@@ -422,7 +418,7 @@
 
   /* ---------- files ---------- */
   function fileUrl(sheet, file, download) {
-    return `${base(ownerId(sheet))}/files/${file.id}${download ? '?download=1' : ''}`;
+    return `${base(sheet.id)}/files/${file.id}${download ? '?download=1' : ''}`;
   }
 
   function kindBadge(fileExt) {
@@ -556,15 +552,19 @@
   });
 
   window.ArrangementCards = { card: buildCard };
-  if (!onPage) return;
+  if (!page) return;
 
-  // Back/forward can restore the page as it was left; close the cards then too.
-  window.addEventListener('pageshow', e => {
-    if (e.persisted && open.cards.size) {
-      open.cards.clear();
-      render();
-    }
+  Library.reloadOnReturn();
+  const filter = Library.wireSearch(
+    document.getElementById('library-search'), document.getElementById('library-search-empty'), '.arr-card',
+  );
+  // #<id>, from the Repertoire page: that card, open.
+  const wanted = decodeURIComponent(location.hash.slice(1));
+  if (wanted) open.cards.add(wanted);
+  Library.load().then(library => {
+    render(library);
+    filter();
+    const card = wanted && document.querySelector(`.arr-card[data-id="${CSS.escape(wanted)}"]`);
+    if (card) card.scrollIntoView({ block: 'center' });
   });
-
-  render();
 })();

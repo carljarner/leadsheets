@@ -3,11 +3,11 @@
 {% block container_class %}container--full container--cards{% endblock %}
 {% block content %}
 {# Like the James Band intern app's Gigs page: a card per setlist, upcoming
-   then past. A card opens the setlist as a gig (/setlist/view); + makes a
-   new one in the editor. #}
+   then past. A card opens the setlist's page (/setlist/view), and + that
+   of a new one. #}
 <div class="setlists-toolbar">
   <h1>Setlist</h1>
-  <a class="add-row-btn add-row-btn--inline" href="/setlist/edit#new" title="New setlist" aria-label="New setlist">+</a>
+  <a class="add-row-btn add-row-btn--inline" href="/setlist/view#new" title="New setlist" aria-label="New setlist">+</a>
 </div>
 
 <section class="setlist-section">
@@ -23,20 +23,12 @@
 </section>
 
 {% if request.session.get('role') != 'admin' %}
-<div class="top-box top-box--backup setlists-backup">
-  <h2>Backup</h2>
-  <p class="muted">Setlists and your own sheets are saved in this browser only. Export a backup to keep them safe or to move them to another device.</p>
-  <div class="local-note__actions">
-    <button type="button" id="backup-export" class="btn-small">Export backup</button>
-    <button type="button" id="backup-import" class="btn-small">Import</button>
-  </div>
-</div>
+{% include "_backup.html" %}
 {% endif %}
 {% endblock %}
 
 {% block scripts %}
 <script src="/static/user-store.js?v={{ static_version }}"></script>
-<script src="/static/setlist-pdf.js?v={{ static_version }}"></script>
 <script>
   (async function () {
     const store = window.leadsheetStore;

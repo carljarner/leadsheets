@@ -1,0 +1,723 @@
+/* The library: the Repertoire, Lyrics and Arrangements pages, the Lead Sheets
+ * page's sections, a setlist's page, the lyrics editor and live mode. Mostly
+ * ported from the James Band intern app's style.css.
+ *
+ * Apart from style.css, which MatRevy also copies along with the lead sheet
+ * editor. Loaded after it, on every page.
+ */
+
+/* James Band's names for what style.css writes out. */
+:root {
+  /* Small corners: text fields and compact buttons. */
+  --radius-sm: 6px;
+  --radius-pill: 100px;
+  /* Near-black: text on a filled accent button, and the toast. */
+  --ink: #12130f;
+  /* Hairlines on the dark ground, faintest to strongest: table rows, boxes
+     and cards, popovers and modals, fields. */
+  --line-faint: rgba(255,255,255,0.06);
+  --line: rgba(255,255,255,0.08);
+  --line-mid: rgba(255,255,255,0.12);
+  --line-strong: rgba(255,255,255,0.15);
+  --accent-2-soft: rgba(79,215,209,0.12);
+  --shadow: 0 10px 40px rgba(0,0,0,0.5);
+}
+
+/* ---------- Sections and cards ---------- */
+.library-section { margin-top: 2rem; }
+.library-section:first-child { margin-top: 1rem; }
+.library-section[hidden], .library-card[hidden] { display: none; }
+.library-section__count { font-size: 0.85em; margin-left: 0.4rem; }
+.library-section__hint { margin: 0.1rem 0 0; font-size: 0.85rem; }
+.library-section__empty { margin: 0.6rem 0 0; }
+.library-section .setlist-cards { margin-top: 0.75rem; }
+.library-card__tag { font-family: 'Inter', sans-serif; font-size: 0.7rem; letter-spacing: 0; color: var(--text-dim); }
+/* A song without a sheet or lyrics yet. */
+.library-card--empty { background: transparent; border-style: dashed; }
+.library-card--empty .setlist-card__header { color: var(--text-dim); }
+
+/* Where something can only be read, there's nothing to write: lyrics on a
+   phone, lead sheets on anything narrower than the editor (see viewerMQ in
+   lyrics-editor.js and applyViewerMode in leadsheet-editor.js). */
+@media (max-width: 700px) {
+  .library--lyrics .library-card--empty a { pointer-events: none; }
+}
+@media (max-width: 1199px) {
+  .library--sheets .library-card--empty a { pointer-events: none; }
+}
+
+/* ---------- Repertoire ---------- */
+/* Title, artist, key, what the song has (lyrics, sheet, and arrangements for
+   those who have the tab), and the delete button. */
+table.repertoire--songs th:nth-child(1), table.repertoire--songs td:nth-child(1) { width: 32%; }
+table.repertoire--songs th:nth-child(2), table.repertoire--songs td:nth-child(2) { width: 28%; }
+/* The key and the icons share the rest. */
+table.repertoire--songs th:nth-child(n+3), table.repertoire--songs td:nth-child(n+3) { width: auto; }
+table.repertoire--songs th:last-child:not(.has-cell), table.repertoire--songs td.actions { width: 60px; }
+table.repertoire--songs input[type="text"], table.repertoire--songs select { min-width: 0; }
+table.repertoire--songs .has-cell { text-align: center; padding-left: 0.2rem; padding-right: 0.2rem; }
+.has-link { display: block; width: 28px; height: 28px; margin: 0 auto; padding: 3px; border-radius: var(--radius-sm); color: var(--text); }
+.has-link:hover { color: var(--accent-2); background: var(--surface-alt); }
+.has-link svg { display: block; width: 22px; height: 22px; }
+.repertoire-wrap[hidden] { display: none; }
+/* On a phone it scrolls sideways, starting with whole titles. */
+@media (max-width: 700px) {
+  table.repertoire--songs { min-width: 590px; }
+  table.repertoire--songs th:nth-child(1), table.repertoire--songs td:nth-child(1) { width: auto; }
+  table.repertoire--songs th:nth-child(2), table.repertoire--songs td:nth-child(2) { width: 150px; }
+  table.repertoire--songs th:nth-child(n+3), table.repertoire--songs td:nth-child(n+3) { width: 58px; }
+  .repertoire-toolbar { margin-top: 0.75rem; }
+}
+/* A key taken from the song's lead sheet reads as plain text, not a dropdown. */
+table.repertoire select:disabled { opacity: 1; color: var(--text); -webkit-text-fill-color: currentColor; cursor: default; }
+table.repertoire select:disabled:hover, table.repertoire input[readonly]:hover { border-color: transparent; background: transparent; }
+table.repertoire input[readonly]:focus { border-color: transparent; background: transparent; }
+table.repertoire input[readonly] { cursor: default; }
+
+/* ---------- Modals ---------- */
+.modal-box--closable { position: relative; }
+.modal-box .modal-heading { font-weight: 600; margin: 0 2.5rem 1rem 0; }
+.modal-close {
+  position: absolute;
+  top: 0.75rem;
+  right: 0.75rem;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text);
+  font-size: 1.4rem;
+  line-height: 1;
+}
+.modal-close:hover { background: var(--line); color: var(--text); }
+
+/* Add from lead sheets: pick the ones that join the repertoire. */
+.modal-box--pick { max-width: 460px; display: flex; flex-direction: column; max-height: calc(100vh - 4rem); }
+.modal-box input.pick-search { width: 100%; margin-bottom: 0.75rem; border-radius: var(--radius-sm); }
+.pick-actions { justify-content: space-between; }
+.pick-actions button:disabled { opacity: 0.4; pointer-events: none; }
+/* A fixed height with room for about five cards; longer lists scroll. */
+.pick-cards {
+  list-style: none;
+  margin: 0 0 1.25rem;
+  padding: 0 0.25rem 0 0;
+  height: min(353px, calc(100vh - 16rem));
+  flex-shrink: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+.pick-cards li[hidden] { display: none; }
+/* Song cards like the Lead Sheets page's; a picked one is highlighted. */
+.pick-card {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 0.3rem 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface-alt);
+  color: var(--text);
+  text-transform: none;
+  letter-spacing: normal;
+  font-size: inherit;
+}
+.pick-card:hover { background: var(--surface-alt); color: var(--text); border-color: var(--accent-2); }
+.pick-card.is-picked,
+.pick-card.is-picked:hover {
+  border-color: var(--accent-2);
+  background: var(--accent-2-soft);
+}
+.pick-card__title {
+  display: block;
+  font-family: 'Bebas Neue', sans-serif;
+  letter-spacing: 0.03em;
+  font-size: 0.85rem;
+  line-height: 1.25;
+}
+.pick-card__artist { display: block; color: var(--text-dim); font-size: 0.72rem; line-height: 1.25; }
+
+/* ---------- Toast ---------- */
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 2rem;
+  transform: translate(-50%, 10px);
+  background: var(--ink);
+  color: var(--text);
+  padding: 0.7rem 1.5rem;
+  border-radius: var(--radius-pill);
+  font-size: 0.9rem;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+  opacity: 0;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+  z-index: 200;
+}
+
+.toast[hidden] { display: none; }
+
+.toast--visible {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+.toast--error { box-shadow: 0 10px 30px rgba(0,0,0,0.5), inset 0 0 0 1px var(--accent); color: var(--accent); }
+
+/* Adding a song: Cancel and Add the same width, as in the confirmations. The
+   dialog's own margins space it, so not the gap every form has too. */
+#song-form { gap: 0; }
+#song-form .modal-actions button { width: 7rem; text-align: center; }
+#song-form #song-heading { margin-bottom: 0.9rem; }
+
+/* Removing a song: what it takes along, in the colour of the button. */
+.modal-box p.remove-warning { color: #ff9b92; }
+
+/* ---------- A setlist's page (/setlist/view), a gig on James Band ---------- */
+/* This page and the editor (/setlist/edit) line up, so Edit and View are in
+   the same place: same heading height, columns (.setlist-layout in
+   style.css) and box around the songs. */
+.gig-page h1 { margin: 0.5rem 0 0; }
+.setlist-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 1rem; margin-top: 0.5rem; }
+.setlist-head h1, .setlist-head p { margin: 0; }
+.gig-layout {
+  display: flex;
+  gap: 1.25rem;
+  align-items: flex-start;
+  margin-top: 1.5rem;
+}
+.gig-left {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+.gig-right { flex: 2; min-width: 0; }
+/* Always as tall as its text: on a narrow screen the songs are below it, and
+   "Saving…" would push Edit away from under the finger that's tapping it. */
+.gig-left > .save-status { min-height: 1.2rem; line-height: 1.2rem; }
+
+.gig-details-box { flex: none; height: auto; gap: 0.55rem; }
+.gig-details-box .date-picker__trigger { min-width: 0; }
+.gig-details-box input { border-radius: var(--radius-sm); font-family: inherit; }
+.gig-details-box textarea { height: 120px; border-radius: var(--radius-sm); }
+/* From a share link the details are only there to read. */
+.gig-details-box .date-picker__trigger:disabled { cursor: default; }
+.gig-details-box :read-only:focus { border-color: rgba(255,255,255,0.15); }
+
+/* Share link (Lyrics for the band), Live mode and Lead sheets: one size,
+   splitting the row between them. */
+.gig-actions-row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0.6rem; }
+.gig-actions-row .button-link {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 32px;
+  padding: 0 0.5rem;
+  font-size: 0.7rem;
+  line-height: 1;
+}
+.leadsheets-menu-wrap { position: relative; }
+.gig-actions-row [hidden] { display: none; }
+
+.leadsheets-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  /* At least the button's width, and wide enough that no item wraps. */
+  min-width: 100%;
+  width: max-content;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.3rem;
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+.leadsheets-menu > button {
+  width: 100%;
+  padding: 0.45rem 0.6rem;
+  font-size: 0.75rem;
+  text-align: left;
+  white-space: nowrap;
+}
+/* Custom sits below the fixed options, set apart by a rule. */
+.leadsheets-menu > .leadsheets-menu__custom { margin-top: 0.15rem; position: relative; }
+.leadsheets-menu > .leadsheets-menu__custom::before {
+  content: '';
+  position: absolute;
+  top: calc(-0.2rem - 1px);
+  left: 0.2rem;
+  right: 0.2rem;
+  border-top: 1px solid var(--line-mid);
+}
+
+/* Custom lead sheets: a scrolling list of songs to pick from. */
+.modal-box--custom { max-width: 480px; display: flex; flex-direction: column; max-height: calc(100vh - 4rem); box-sizing: border-box; }
+.custom-list {
+  list-style: none;
+  margin: 0 0 1.25rem;
+  padding: 0 0.25rem 0 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+.custom-row { flex: none; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface-alt); }
+.custom-row__pick { display: flex; align-items: center; gap: 0.5rem; padding: 0.45rem 0.6rem; cursor: pointer; }
+.custom-row__title {
+  min-width: 0;
+  font-family: 'Bebas Neue', sans-serif;
+  letter-spacing: 0.03em;
+  font-size: 0.85rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.custom-row.is-off .custom-row__title { opacity: 0.4; }
+/* The two PDF buttons split the row, greyed out until a song is picked. */
+.custom-actions > button { flex: 1; min-width: 0; padding-inline: 0.5rem; font-size: 0.62rem; white-space: nowrap; }
+.custom-actions > button:disabled { opacity: 0.4; pointer-events: none; }
+/* A centred message keeps clear of the x on both sides. */
+.modal-box--centered > .modal-close + p { margin-inline: 2rem; }
+
+.gig-songs-view { border: 1px solid var(--line); border-radius: var(--radius); padding: 1rem; }
+.gig-songs-view .top-box__header { margin-bottom: 0.5rem; }
+.gig-songs-view h2 { font-size: 1rem; }
+/* The editor's table, without a frame of its own in the box. */
+.gig-songs-view .setlist-wrap { margin: 0; border: none; border-radius: 0; }
+.gig-songs-view table.setlist-table th { background: none; }
+/* The columns as in the editor: Title and Artist a third each, Key and
+   Transposed a sixth. */
+table.gig-songs-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+table.gig-songs-table[hidden] { display: none; }
+.gig-songs-table th {
+  padding: 0.5rem 0.6rem;
+  border-bottom: 2px solid var(--line-strong);
+  color: var(--accent-2);
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 1.05rem;
+  letter-spacing: 0.04em;
+  text-align: left;
+  white-space: nowrap;
+}
+table.gig-songs-table th:nth-child(-n+2) { width: 33.33%; }
+table.gig-songs-table th:nth-child(n+3) { width: 16.67%; }
+.gig-songs-table td { padding: 0.4rem 0.6rem; border-bottom: 1px solid var(--line-faint); }
+.gig-songs-table tbody tr:nth-child(even) td { background: rgba(255,255,255,0.02); }
+.gig-songs-table td:nth-child(n+3) { white-space: nowrap; }
+.gig-songs-table .setlist-break-row td { height: 16px; padding: 0; border-bottom: none; }
+/* Two buttons that switch what is shown, the pressed one lit: Overview and
+   Arrangements on a share link, Lead sheets and Lyrics in live mode. */
+.view-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr; /* both as wide as the longest name */
+  padding: 3px;
+  gap: 3px;
+  border: 1px solid var(--line-mid);
+  border-radius: 8px;
+  background: var(--bg);
+}
+.view-switch[hidden] { display: none; }
+.view-switch button {
+  padding: 0.4rem 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-dim);
+  font-size: 0.72rem;
+}
+.view-switch button:hover { background: var(--surface-alt); color: var(--text); }
+.view-switch button[aria-pressed="true"] { background: var(--surface-alt); color: var(--text); box-shadow: inset 0 0 0 1px var(--accent-2); }
+.gig-songs-view .view-switch button { padding: 0.35rem 0.7rem; white-space: nowrap; }
+/* A share link's Arrangements: the songs as cards, with the pauses between. */
+.gig-cards { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); margin-top: 0; }
+.gig-cards[hidden] { display: none; }
+.gig-cards__break { grid-column: 1 / -1; }
+.gig-cards .arr-card { background: var(--surface); }
+.gig-cards .arr-card--empty { background: transparent; border-style: dashed; }
+.gig-cards .arr-card--empty .setlist-card__header { color: var(--text-dim); }
+.arr-key { flex-shrink: 0; color: var(--accent-2); font-size: 0.85rem; white-space: nowrap; }
+.gig-song { color: inherit; text-decoration: none; }
+.gig-song:hover { color: var(--accent-2); text-decoration: underline; }
+
+/* Below 1100px the left column gets too narrow for its buttons, so the gig
+   details go on top, full width. */
+@media (max-width: 1100px) {
+  .gig-layout { flex-direction: column; align-items: stretch; }
+}
+/* Four short columns fit a phone, so nothing scrolls sideways. */
+@media (max-width: 700px) {
+  .gig-songs-view { padding: 0.75rem; }
+  .gig-songs-view .view-switch button { padding-inline: 0.4rem; }
+  table.gig-songs-table { min-width: 0; font-size: 0.85rem; }
+  .gig-songs-table th { padding: 0.4rem 0.3rem; font-size: 0.95rem; }
+  .gig-songs-table td { padding: 0.4rem 0.3rem; }
+}
+/* The smallest phones: the switch still fits beside "Setlist". */
+@media (max-width: 350px) {
+  .gig-songs-view .view-switch button { padding-inline: 0.2rem; font-size: 0.62rem; }
+}
+
+/* ---------- Live mode (a setlist on stage) ---------- */
+.container.live-container { max-width: none; margin: 0; padding: 0; }
+.live {
+  display: grid;
+  grid-template-columns: 340px minmax(0, 1fr);
+  height: 100vh;
+  height: 100dvh;
+  /* Never pans sideways. clip (not just hidden) so scrollIntoView can't
+     shift it either. */
+  overflow: hidden;
+  overflow: clip;
+}
+.live__side {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-height: 0;
+  padding: 1rem 0.75rem 0.75rem;
+  background: var(--surface);
+  border-right: 1px solid var(--line-faint);
+}
+.live__back { font-size: 0.85rem; text-decoration: none; }
+.live__venue { font-family: 'Bebas Neue', 'Inter', sans-serif; font-size: 1.5rem; letter-spacing: 0.03em; line-height: 1.1; }
+.live__date { font-size: 0.85rem; }
+.live__fullscreen { align-self: stretch; }
+/* Lead sheets | Lyrics, above Fullscreen. */
+.live__songs { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; margin: 0 -0.25rem; padding: 0 0.25rem; }
+.live__set {
+  margin: 0.6rem 0 0.2rem;
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-dim);
+}
+.live__set:first-child { margin-top: 0; }
+button.live__song {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.45rem 0.6rem;
+  border: 0;
+  border-left: 3px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 0.95rem;
+  line-height: 1.3;
+}
+button.live__song:hover { background: var(--surface-alt); color: var(--text); }
+button.live__song.is-current { background: var(--surface-alt); border-left-color: var(--accent); }
+button.live__song.is-missing { color: var(--text-dim); }
+.live__song-num { min-width: 1.4em; font-size: 0.75rem; color: var(--text-dim); text-align: right; }
+.live__song-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.live__song-key { font-size: 0.8rem; color: var(--text-dim); }
+.live__stage {
+  min-width: 0;
+  min-height: 0;
+  padding: 12px;
+  background: var(--bg);
+  cursor: pointer;
+  user-select: none;
+  /* Nothing on the stage scrolls the page sideways, and quick taps on the
+     corner arrows don't double-tap zoom (pinch-zoom still works). */
+  overflow: hidden;
+  touch-action: manipulation;
+}
+.live__sheet { height: 100%; display: flex; align-items: center; justify-content: center; }
+.live__sheet svg { display: block; height: 100%; width: auto; max-width: 100%; }
+/* A lyrics page, scaled from its A4 size to the stage (see live.js). */
+/* The box is the scaled page's size and clips to it, so lyrics columns that
+   spill past the page's right side can't show up as a second page. */
+.live__lyrics { flex: none; position: relative; overflow: hidden; }
+.live__lyrics .lyrics-sheet { position: absolute; top: 0; left: 0; max-width: none; padding: 30px 40px 40px; transform-origin: 0 0; box-shadow: none; }
+/* A long page as plain blocks, not a flex column: Safari (so every iPad)
+   doesn't balance columns inside a flex item, and spills the lyrics into
+   extra columns to the right instead of growing the page. */
+.live__lyrics .lyrics-sheet.is-long { display: block; }
+.live__sheet.is-scrolling { align-items: flex-start; overflow-x: hidden; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+.live__placeholder {
+  padding: 2rem 2.5rem;
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text-dim);
+  font-size: 1.2rem;
+  text-align: center;
+}
+.live__stage { position: relative; }
+.live__bar, .live__tap { display: none; }
+
+/* Small screens and tablets (iPads too): just the sheet, under a bar whose
+   burger opens the setlist as a drawer. Swipes and the bottom corners
+   change song. Must match `compact` in live.js. */
+@media (max-width: 1100px), (pointer: coarse) {
+  .live { display: flex; flex-direction: column; }
+  .live__bar {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    flex: none;
+    height: 48px;
+    padding: 0 0.75rem;
+    background: var(--surface);
+    border-bottom: 1px solid var(--line-faint);
+  }
+  button.live__burger {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 5px;
+    width: 40px;
+    height: 40px;
+    padding: 0 9px;
+    border: 0;
+    background: transparent;
+  }
+  button.live__burger:hover { background: var(--surface-alt); }
+  .live__burger span { display: block; height: 2px; border-radius: 1px; background: var(--text); }
+  .live__bar-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+  .live__bar-count { font-size: 0.85rem; white-space: nowrap; }
+
+  .live__side {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 20;
+    width: min(340px, 85vw);
+    transform: translateX(-100%);
+    transition: transform 0.2s ease;
+    box-shadow: 0 0 40px rgba(0,0,0,0.5);
+  }
+  .live__side.is-open { transform: none; }
+  .live__backdrop { position: fixed; inset: 0; z-index: 19; background: rgba(0,0,0,0.5); }
+
+  .live__stage { flex: 1; padding: 8px; cursor: default; }
+  /* Faint arrows in the bottom corners, where a tap changes song. */
+  .live__tap {
+    display: block;
+    position: absolute;
+    bottom: 12px;
+    font-size: 2.4rem;
+    line-height: 1;
+    color: var(--text-dim);
+    opacity: 0.35;
+    pointer-events: none;
+  }
+  .live__tap--prev { left: 14px; }
+  .live__tap--next { right: 14px; }
+}
+.live__side .live__back { margin-top: 0; }
+
+/* ---------- Lyrics ---------- */
+/* The editor is laid out like the lead sheet page (.editor-layout): the
+   Format box on the left, the page, the Song and Tips boxes on the right. */
+.lyrics-editor-layout .page-column { flex: 0 1 210mm; max-width: 210mm; }
+.lyrics-side { width: 270px; position: sticky; top: 1rem; flex-wrap: nowrap; }
+.lyrics-side > * { flex-shrink: 0; }
+.lyrics-format .mode-seg .eb-btn { padding: 0.35rem 0; }
+.lyrics-tool--section { font-weight: 700; }
+.lyrics-swatch {
+  display: inline-block;
+  width: 0.7rem;
+  height: 0.7rem;
+  margin-right: 0.3rem;
+  border-radius: 2px;
+  vertical-align: -1px;
+}
+.lyrics-swatch--blue { background: rgb(201, 226, 255); }
+.lyrics-swatch--red { background: rgb(255, 205, 205); }
+.lyrics-status { min-height: 1em; margin: 0; padding: 0 0.15rem; font-size: 0.72rem; color: var(--text-dim); }
+.lyrics-tips ul { margin: 0.2rem 0 0; padding-left: 1rem; line-height: 1.45; }
+.lyrics-tips li { margin-bottom: 0.25rem; }
+.lyrics-tips b { color: var(--text); font-weight: 600; }
+.lyrics-note { margin: 0.6rem 0 0; font-size: 0.85rem; }
+
+/* One A4 page: the lead sheet's header, placed where it is on a lead sheet
+   (28px from the top and sides), then the lyrics in two columns, the left
+   one filling first. */
+.lyrics-sheet {
+  width: 210mm;
+  max-width: 100%;
+  height: 297mm;
+  padding: 30px 40px 40px;
+  display: flex;
+  flex-direction: column;
+  background: #fff;
+  color: #111;
+  border-radius: 2px;
+  box-shadow: var(--shadow);
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: 11pt;
+  line-height: 1.25;
+  color-scheme: light;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+.lyrics-head {
+  display: grid;
+  grid-template-columns: minmax(5rem, 1fr) minmax(0, 4fr) minmax(5rem, 1fr);
+  align-items: start;
+  gap: 0.75rem;
+  /* The key sits 28px from the page edge, as on a lead sheet. */
+  margin: 0 -12px 24px;
+}
+.lyrics-head__center { grid-column: 2; text-align: center; }
+.lyrics-field { outline: none; border-radius: 3px; white-space: pre-wrap; }
+.lyrics-field:focus { background: var(--accent-2-soft); }
+.lyrics-field:empty::before { content: attr(data-placeholder); color: #b3aea6; }
+.lyrics-title { font-family: 'MuseJazzText', cursive; font-size: 22px; line-height: 1.1; color: #1a1815; letter-spacing: 0.01em; }
+.lyrics-artist { margin-top: 5px; font-family: 'MuseJazzText', cursive; font-size: 13px; color: #55504a; }
+.lyrics-key {
+  grid-column: 3;
+  justify-self: end;
+  padding-top: 5px;
+  white-space: nowrap;
+  font-family: 'MuseJazzText', cursive;
+  font-size: 15px;
+  line-height: 1.1;
+  color: #55504a;
+}
+select.lyrics-key-select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding: 0 2px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+select.lyrics-key-select:hover, select.lyrics-key-select:focus { background: var(--accent-2-soft); outline: none; }
+
+.lyrics-body {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  column-count: 2;
+  column-gap: 10mm;
+  column-fill: auto;
+  overflow: hidden;
+  outline: none;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+}
+.lyrics-body > div, .lyrics-body > h3 { margin: 0; break-inside: avoid; }
+.lyrics-body > h3 {
+  margin-top: 0.9em;
+  font-size: inherit;
+  font-weight: 700;
+  font-family: inherit;
+  letter-spacing: normal;
+  break-after: avoid;
+}
+.lyrics-body > h3:first-child { margin-top: 0; }
+/* The column break (Cmd+Enter): what follows starts the right column. It
+   takes no room (the border is paid back by the margin), so it can't push
+   a full left column over, and is only seen while editing. */
+.lyrics-body > hr {
+  height: 0;
+  margin: -1px 0 0;
+  border: 0;
+  border-top: 1px dashed transparent;
+  break-after: column;
+  -webkit-column-break-after: always;
+}
+.lyrics-body > hr + h3 { margin-top: 0; }
+.lyrics-body[contenteditable="true"] > hr { border-top-color: #c9c3ba; }
+.lyrics-body.is-empty::before {
+  content: attr(data-placeholder);
+  position: absolute;
+  color: #b3aea6;
+  pointer-events: none;
+}
+
+/* Longer than one page: the page grows, in balanced columns. */
+.lyrics-sheet.is-long { height: auto; min-height: 297mm; }
+.lyrics-sheet.is-long .lyrics-body { column-fill: balance; overflow: visible; }
+
+@media (max-width: 600px) {
+  .lyrics-sheet { padding: 6mm; }
+}
+
+/* The page is always a real A4 page wide, so on a laptop the columns beside
+   it give way instead. */
+@media (min-width: 1001px) {
+  .lyrics-editor-layout { gap: 0.6rem; }
+  .lyrics-editor-layout > .editor-palette--left { width: clamp(180px, 14vw, 250px); }
+  .lyrics-side { width: clamp(200px, 16vw, 270px); }
+}
+
+@media (max-width: 1000px) {
+  .lyrics-editor-layout .page-column { flex: 0 0 auto; width: 100%; max-width: 210mm; }
+  .lyrics-side { position: static; flex-direction: column; width: 100%; max-width: 420px; }
+}
+
+/* Lyrics on a phone (body.lyrics-viewer, below 700px; see lyrics-editor.js):
+   read only, like a lead sheet's phone viewer. The A4 page keeps its real
+   size and is scaled to the screen's width; the box is the scaled size and
+   clips to it, as in live mode. */
+body.lyrics-viewer .only-viewer { display: flex; }
+body.lyrics-viewer .lyrics-editor-layout { padding-bottom: 1rem; gap: 0.75rem; margin-top: 0; }
+/* Under the page, above Share: just the Links box, full width as on a
+   lead sheet. */
+body.lyrics-viewer .lyrics-editor-layout > .editor-palette--left,
+body.lyrics-viewer .lyrics-tips { display: none; }
+body.lyrics-viewer .lyrics-side { max-width: none; }
+body.lyrics-viewer .practice-box { width: 100%; max-width: none; }
+body.lyrics-viewer .practice-box .practice-link { padding: 0.65rem 0.8rem; font-size: 0.95rem; }
+body.lyrics-viewer .lyrics-page-box {
+  position: relative;
+  overflow: hidden;
+  border-radius: 2px;
+  box-shadow: var(--shadow);
+}
+body.lyrics-viewer .lyrics-sheet {
+  position: absolute;
+  top: 0;
+  left: 0;
+  max-width: none;
+  padding: 30px 40px 40px;
+  transform-origin: 0 0;
+  box-shadow: none;
+}
+/* Safari doesn't balance columns in a flex item (see .live__lyrics). */
+body.lyrics-viewer .lyrics-sheet.is-long { display: block; }
+body.lyrics-viewer .lyrics-field:empty::before,
+body.lyrics-viewer .lyrics-body.is-empty::before,
+.is-read-only .lyrics-field:empty::before,
+.is-read-only .lyrics-body.is-empty::before { content: none; }
+body.lyrics-viewer .lyrics-key.is-empty,
+.is-read-only .lyrics-key.is-empty { visibility: hidden; }
+body.lyrics-viewer select.lyrics-key-select:disabled,
+.is-read-only select.lyrics-key-select:disabled { opacity: 1; color: inherit; -webkit-text-fill-color: currentColor; cursor: default; }
+.is-read-only select.lyrics-key-select:disabled:hover { background: transparent; }
+.is-read-only .edit-only { display: none !important; }
+#lyrics-links[hidden] { display: none; }
+
+@media print {
+  /* Paper is white, margins included (the app's dark scheme would tint them). */
+  :root { color-scheme: light; }
+  html { background: #fff; }
+  .lyrics-sheet { max-width: none; height: 296mm; border-radius: 0; box-shadow: none; }
+  /* Longer lyrics flow over the pages, with the margins on the paper. */
+  .lyrics-sheet.is-long { page: lyrics-long; height: auto; min-height: 0; padding: 0; }
+  .lyrics-field:empty::before, .lyrics-body.is-empty::before { content: none; }
+  .lyrics-body[contenteditable="true"] > hr { border-top-color: transparent; }
+  .lyrics-key.is-empty { visibility: hidden; }
+}
+@page lyrics-long { size: A4 portrait; margin: 30px 40px 40px; }

@@ -6033,6 +6033,31 @@
     });
   }
 
+  // The page before a set's sheets, when the plan asks for one: "Set 2" in
+  // the middle of a blank page, in the setlist page's title font.
+  function renderSetDividerSvg(setNumber) {
+    const svg = document.getElementById('sheet-svg');
+    svg.setAttribute('viewBox', `0 ${-PAGE_TOP_PAD} ${PAGE_W} ${PAGE_H}`);
+    while (svg.firstChild) svg.removeChild(svg.firstChild);
+    svg.appendChild(svgRect(0, -PAGE_TOP_PAD, PAGE_W, PAGE_H, { cls: 'page-bg' }));
+    const size = 64;
+    // The page's middle (it's drawn from -PAGE_TOP_PAD), less the text's
+    // drop below its baseline-to-middle.
+    const y = PAGE_H / 2 - PAGE_TOP_PAD + size * 0.35;
+    svg.appendChild(svgText(`Set ${setNumber}`, PAGE_W / 2, y, { cls: 'page-title-text', anchor: 'middle', size }));
+  }
+
+  // Draws one of the plan's pages: its sheet, moved to its key.
+  function showBundlePage(page) {
+    model = JSON.parse(JSON.stringify(page.sheet));
+    model.elements = model.elements || [];
+    selectedIds.clear();
+    activeSlot = null;
+    transposeState.semitones = page.semitones;
+    transposeState.flats = page.flats;
+    renderSvg();
+  }
+
   async function buildLeadSheetBundle(plan, onProgress) {
     await Promise.all(['MuseJazzText', 'MuseJazz'].map(f => document.fonts.load(`20px ${f}`))).catch(() => {});
     const jpegs = jpegPages(await loadShareFontCss());
@@ -6047,13 +6072,12 @@
     for (let i = 0; i < plan.pages.length; i++) {
       const page = plan.pages[i];
       onProgress(i + 1, plan.pages.length);
-      model = JSON.parse(JSON.stringify(page.sheet));
-      model.elements = model.elements || [];
-      selectedIds.clear();
-      activeSlot = null;
-      transposeState.semitones = page.semitones;
-      transposeState.flats = page.flats;
-      renderSvg();
+      // A page that says which set it's in gets a "Set 1" page before each set.
+      if (page.set && (i === 0 || page.set !== plan.pages[i - 1].set)) {
+        renderSetDividerSvg(page.set);
+        await jpegs.pushSheet();
+      }
+      showBundlePage(page);
       await jpegs.pushSheet();
     }
     return new File([jpegsToPdf(await jpegs.all())], plan.filename, { type: 'application/pdf' });
@@ -6061,6 +6085,9 @@
 
   if (window.LEADSHEET_BUNDLE_PAGE) {
     window.buildLeadSheetBundle = buildLeadSheetBundle;
+    // Live mode shows the sheets on screen instead: one page's sheet as
+    // standalone SVG markup (the page's own CSS has the fonts).
+    window.renderLeadSheetMarkup = page => { showBundlePage(page); return sheetSvgMarkup(''); };
     return;
   }
 

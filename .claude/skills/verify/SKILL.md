@@ -48,13 +48,18 @@ context's localStorage, the admin's in `./data/users/admin/`.
 ## Pages
 
 `/sheets`, `/sheets/<id>` (Practice) and `/sheets/<id>?mode=edit`,
-`/draft?mode=edit#new`, `/setlist`, `/setlist/edit`, `/setlist/view#<id>`,
-`/arrangements`, and a share link `/gig/<token>` if the change touches gig
-pages. Probe the API with
+`/draft?mode=edit#new`, `/setlist`, `/setlist/edit#<id>`, `/setlist/view#<id>` (and `#new`),
+`/setlist/live#<id>`, `/lyrics`, `/lyrics/edit#new`, `/repertoire`,
+`/arrangements`, and a share link `/gig/<token>` (and its `/live`) if the
+change touches gig pages. Probe the API with
 `curl -H 'Authorization: Bearer t' 127.0.0.1:10001/api/sheets`.
 
 ## Gotchas
 
+- Open contexts with `reducedMotion: 'reduce'`. Otherwise the cross-fade
+  between pages stops headless Chromium's animation frames after a link is
+  followed, and every later click times out.
+- To leave `./data` alone, copy it and set `DATA_DIR` to the copy.
 - The editor is Practice-only under 1200 px wide: use a wide viewport to
   test Edit mode.
 - PDFs and the setlist bundle render through an off-screen sheet page and

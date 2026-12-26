@@ -1,33 +1,42 @@
-{# The setlist's Share and PDF, for the editor and the gig page; wired by
-   static/setlist-pdf.js. Imported: {% import "_setlist_pdf.html" as pdf %}. #}
+{# The setlist's PDFs, made from the Lead sheets button on the setlist's page
+   (static/setlist-pdf.js), and the scripts live mode needs too.
+   Imported: {% import "_setlist_pdf.html" as pdf %}. #}
 
-{# What Share and PDF open: the sheets alone, or after a setlist page. #}
-{% macro bundle_menu() %}
-<ul class="setlist-menu__list bundle-menu__list" role="menu" hidden>
-  <li><button type="button" class="setlist-menu__item" role="menuitem" data-with-setlist="0">Sheets</button></li>
-  <li><button type="button" class="setlist-menu__item" role="menuitem" data-with-setlist="1">Sheets + setlist</button></li>
-</ul>
-{% endmacro %}
-
-{% macro buttons() %}
-<div class="bundle-menu">
-  <button type="button" id="bundle-share" class="btn-small" aria-haspopup="menu" aria-expanded="false">Share</button>
-  {{ bundle_menu() }}
-</div>
-<div class="bundle-actions">
-  <span id="bundle-status" class="save-status"></span>
-  <div class="bundle-menu bundle-menu--end">
-    <button type="button" id="bundle-download" class="primary btn-small" aria-haspopup="menu" aria-expanded="false">PDF</button>
-    {{ bundle_menu() }}
+{# The setlist page's Lead sheets button and its menu, as on the James Band
+   intern app's gig page. #}
+{% macro leadsheets_menu() %}
+<div id="leadsheets-wrap" class="leadsheets-menu-wrap">
+  <button type="button" id="leadsheets-btn" class="button-link" aria-haspopup="menu" aria-expanded="false">Lead sheets</button>
+  <div id="leadsheets-menu" class="leadsheets-menu" role="menu" hidden>
+    <button type="button" role="menuitem" data-mode="original">Original keys</button>
+    <button type="button" role="menuitem" data-mode="transposed">Transposed keys</button>
+    <button type="button" role="menuitem" data-mode="setlist">Setlist</button>
+    <button type="button" role="menuitem" id="leadsheets-custom" class="leadsheets-menu__custom">Custom</button>
   </div>
 </div>
 {% endmacro %}
 
-{# The progress modal, and the editor's own sheet page off screen: each
-   song is drawn there in turn and captured for the PDF. #}
+{# The menu's Custom: pick songs, then original or transposed keys. #}
+{% macro custom_modal() %}
+<div id="custom-modal" class="modal-overlay" hidden>
+  <div class="modal-box modal-box--closable modal-box--custom" role="dialog" aria-modal="true" aria-labelledby="custom-heading">
+    <button type="button" class="modal-close" aria-label="Close">&times;</button>
+    <p id="custom-heading" class="modal-heading">Custom lead sheets</p>
+    <ul id="custom-list" class="custom-list"></ul>
+    <div class="modal-actions custom-actions">
+      <button type="button" class="btn-small" data-custom-mode="original">Original keys</button>
+      <button type="button" class="btn-small" data-custom-mode="transposed">Transposed keys</button>
+    </div>
+  </div>
+</div>
+{% endmacro %}
+
+{# The progress modal (closing it stops making the PDF), and the editor's own
+   sheet page off screen: each song is drawn there in turn and captured. #}
 {% macro render_area() %}
 <div id="bundle-modal" class="modal-overlay" hidden>
-  <div class="modal-box modal-box--centered">
+  <div class="modal-box modal-box--centered modal-box--closable">
+    <button type="button" class="modal-close" aria-label="Cancel">&times;</button>
     <p id="bundle-modal-text">Preparing lead sheets…</p>
     <div class="progress"><div id="bundle-modal-bar" class="progress__bar"></div></div>
   </div>
@@ -47,5 +56,6 @@
 </script>
 <script src="/static/user-store.js?v={{ static_version }}"></script>
 <script src="/static/leadsheet-editor.js?v={{ static_version }}"></script>
+<script src="/static/keys.js?v={{ static_version }}"></script>
 <script src="/static/setlist-pdf.js?v={{ static_version }}"></script>
 {% endmacro %}

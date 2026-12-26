@@ -1,9 +1,13 @@
 /* The user's own things:
- *   sheets   -- drafts made on Create New, and versions made with Customize
+ *   sheets   -- drafts, and versions made with Customize
  *               (those carry `based_on: { id, title, source }`, source being
  *               'archive' -- the default -- or 'local' for one of these sheets,
  *               and `version_name`, shown after the title: "Song (MatRevy 26)")
  *   setlists -- named setlists: { name, rows }
+ *   repertoire -- the songs they play, one record each, with what each is
+ *               connected to: { title, artist, key, sheet, lyrics }
+ *               (repertoire.py says what's in them, library.js connects them)
+ *   lyrics   -- { title, artist, key, blocks } (lyrics.py)
  *
  * Viewers keep them in this browser's localStorage. The admin keeps them on
  * the server (/me/<kind>/<id>, see user_store.py), so they're the same on
@@ -15,15 +19,17 @@
  *
  * In the browser, each record is one entry ("leadsheets:draft:<id>",
  * "leadsheets:setlist:<id>") plus an index per kind for the lists
- * ("leadsheets:drafts", "leadsheets:setlists"). Sheets keep their old draft
+ * ("leadsheets:drafts", "leadsheets:setlists", ...). Sheets keep their old draft
  * keys, so drafts saved before setlists and versions existed still load.
  * Storage can be blocked or full: reads fall back to nothing, writes reject.
  */
 (function () {
-  const KIND_NAMES = ['sheets', 'setlists'];
+  const KIND_NAMES = ['sheets', 'setlists', 'repertoire', 'lyrics'];
 
   // What a list shows without loading every record.
   function summary(kind, doc) {
+    // A song is small, and its page shows all of it.
+    if (kind === 'repertoire') return doc;
     if (kind === 'setlists') {
       return { id: doc.id, name: doc.name || '', date: doc.date || '', updated_at: doc.updated_at };
     }
@@ -41,7 +47,7 @@
   }
 
   function newId(kind) {
-    const tag = kind === 'setlists' ? 'setlist' : 'draft';
+    const tag = { setlists: 'setlist', repertoire: 'song', lyrics: 'lyrics' }[kind] || 'draft';
     return `${tag}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
   }
 
@@ -50,6 +56,8 @@
     const KINDS = {
       sheets: { index: 'leadsheets:drafts', prefix: 'leadsheets:draft:' },
       setlists: { index: 'leadsheets:setlists', prefix: 'leadsheets:setlist:' },
+      repertoire: { index: 'leadsheets:repertoire', prefix: 'leadsheets:song:' },
+      lyrics: { index: 'leadsheets:lyrics', prefix: 'leadsheets:lyric:' },
     };
     const VERSION_KEY = 'leadsheets:store-version';
     const VERSION = 2;
@@ -145,10 +153,11 @@
       if (!resp.ok) throw new Error((await resp.text()) || `Server error ${resp.status}`);
       return resp;
     }
-    const putJson = (kind, doc, query) => fetch(url(kind, doc.id, query), {
+    const putJson = (kind, doc, query, keepalive = false) => fetch(url(kind, doc.id, query), {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(doc),
+      keepalive,
     }).then(check).then(r => r.json());
 
     return {
@@ -161,7 +170,7 @@
         if (resp.status === 404) return null;
         return (await check(resp)).json();
       },
-      async save(kind, id, doc) { return putJson(kind, Object.assign({}, doc, { id })); },
+      async save(kind, id, doc, { keepalive } = {}) { return putJson(kind, Object.assign({}, doc, { id }), '', keepalive); },
       async putAsIs(kind, doc) { return putJson(kind, doc, '?keep_times=1'); },
       async remove(kind, id) {
         const resp = await fetch(url(kind, id), { method: 'DELETE' });
@@ -242,8 +251,20 @@
     async get(kind, id) { await ready; return backend.get(kind, id); },
 
     // Saves `doc` under `id`, stamping updated_at (and created_at the first
-    // time). Rejects when it can't be stored.
-    async save(kind, id, doc) { await ready; return backend.save(kind, id, doc); },
+    // time). Rejects when it can't be stored. `keepalive` lets a save sent
+    // while leaving the page finish. A page that wants to know about someone
+    // else's save (a new sheet's first one, by the editor) listens for
+    // 'leadsheets:saved' on document.
+    async save(kind, id, doc, opts) {
+      await ready;
+      const saved = await backend.save(kind, id, doc, opts);
+      document.dispatchEvent(new CustomEvent('leadsheets:saved', { detail: { kind, id } }));
+      return saved;
+    },
+
+    // Stores a record with the timestamps it has: for changes that aren't
+    // edits, such as a song connected by its title.
+    async saveQuietly(kind, doc) { await ready; return backend.putAsIs(kind, doc); },
 
     async remove(kind, id) {
       await ready;

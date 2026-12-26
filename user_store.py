@@ -1,12 +1,14 @@
-"""A user's own sheets (drafts and versions made with Customize) and
-setlists, one JSON file each: DATA_DIR/users/<user>/<kind>/<id>.json.
+"""A user's own sheets (drafts and versions made with Customize), setlists,
+repertoire songs and lyrics, one JSON file each:
+DATA_DIR/users/<user>/<kind>/<id>.json.
 
 For now the only user with a folder is the admin; viewers keep theirs in
 their browser. static/user-store.js has the same methods over either, so
 logins for everyone would only mean more folders here.
 
-The documents are the editor's and the setlist page's own, stored as they
-come apart from their id and timestamps, which are set here.
+Sheets and setlists are the editor's and the setlist page's own documents,
+stored as they come apart from their id and timestamps, which are set here.
+Songs and lyrics are checked first (CLEANERS).
 """
 
 import json
@@ -14,9 +16,12 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import data_store
+import lyrics
+import repertoire
 from sheets import ID_RE
 
-KINDS = ("sheets", "setlists")
+KINDS = ("sheets", "setlists", "repertoire", "lyrics")
+CLEANERS = {"repertoire": repertoire.clean, "lyrics": lyrics.clean}
 
 
 def _dir(user: str, kind: str) -> Path:
@@ -55,7 +60,8 @@ def save_doc(user: str, kind: str, doc_id: str, doc: dict, keep_times: bool = Fa
     path = _path(user, kind, doc_id)
     now = datetime.now(timezone.utc).isoformat()
     existing = json.loads(path.read_text()) if path.exists() else {}
-    stored = dict(doc, id=doc_id)
+    clean = CLEANERS.get(kind)
+    stored = dict(clean(doc) if clean else doc, id=doc_id)
     if keep_times:
         stored["updated_at"] = doc.get("updated_at") or now
         stored["created_at"] = doc.get("created_at") or existing.get("created_at") or now

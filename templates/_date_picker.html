@@ -1,0 +1,21 @@
+{# A date picker, wired by makeDatePicker() (static/date-picker.js).
+   Imported: {% import "_date_picker.html" as dates %}. #}
+{% macro picker(class, title, disabled=false) %}
+<div class="date-picker {{ class }}">
+  <button type="button" class="date-picker__trigger" title="{{ title }}"{% if disabled %} disabled{% endif %}>
+    <span class="date-picker__display muted">No date</span>
+  </button>
+  <div class="date-picker__panel" hidden>
+    <div class="date-picker__header">
+      <button type="button" class="date-picker__nav date-picker__prev" aria-label="Previous month">&lsaquo;</button>
+      <span class="date-picker__month"></span>
+      <button type="button" class="date-picker__nav date-picker__next" aria-label="Next month">&rsaquo;</button>
+    </div>
+    <div class="date-picker__weekdays">
+      <span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span>
+    </div>
+    <div class="date-picker__grid"></div>
+    <button type="button" class="btn-small date-picker__clear" hidden>Clear date</button>
+  </div>
+</div>
+{% endmacro %}

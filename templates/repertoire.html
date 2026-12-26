@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% block title %}Repertoire{% endblock %}
+{% block container_class %}container--full container--cards{% endblock %}
+{% block content %}
+{# The user's songs, one row each, saved as they're typed
+   (static/repertoire.js). A viewer sees the admin's, read-only. Lyrics,
+   Lead Sheets and Arrangements are sorted by these songs. #}
+<div class="setlists-toolbar">
+  <h1>Repertoire</h1>
+  {% if not read_only %}
+  <div class="leadsheets-toolbar-actions">
+    <button type="button" id="from-sheets" class="btn-small" hidden>Add from lead sheets</button>
+    <button type="button" id="new-song" class="add-row-btn add-row-btn--inline" title="Add a song" aria-label="Add a song"></button>
+  </div>
+  {% endif %}
+</div>
+
+<div class="repertoire-toolbar">
+  <span id="song-count" class="muted"></span>
+  <div class="toolbar-right">
+    <span id="save-status" class="save-status" role="status"></span>
+  </div>
+</div>
+<div id="repertoire-wrap" class="repertoire-wrap" hidden>
+  <table class="repertoire repertoire--songs">
+    <thead>
+      <tr>
+        <th class="sortable" data-field="title">Title<span class="sort-arrow"></span></th>
+        <th class="sortable" data-field="artist">Artist<span class="sort-arrow"></span></th>
+        <th>Key</th>
+        <th class="has-cell">Lyrics</th>
+        <th class="has-cell">Sheets</th>
+        {% if has_arrangements %}<th class="has-cell">Arr</th>{% endif %}
+        {% if not read_only %}<th></th>{% endif %}
+      </tr>
+    </thead>
+    <tbody id="repertoire-body"></tbody>
+  </table>
+</div>
+<p id="repertoire-empty" class="muted" hidden>{{ "The repertoire is empty." if read_only else "No songs yet. Press + to add the first one." }}</p>
+
+{% if not read_only %}
+<button type="button" id="add-song" class="add-row-btn" title="Add a song" aria-label="Add a song"></button>
+
+{# The + at the top asks for the song here; the one under the table adds an
+   empty row to type it in. #}
+<div id="song-modal" class="modal-overlay" hidden>
+  <form id="song-form" class="modal-box modal-box--centered modal-box--new-sheet" role="dialog" aria-modal="true" aria-labelledby="song-heading" autocomplete="off">
+    <p id="song-heading">Add a song</p>
+    <label class="field new-sheet-field">
+      <span>Title</span>
+      <input type="text" id="song-title" maxlength="200" required />
+    </label>
+    <label class="field new-sheet-field">
+      <span>Artist</span>
+      <input type="text" id="song-artist" maxlength="200" />
+    </label>
+    <div class="modal-actions">
+      <button type="button" class="btn-small modal-cancel">Cancel</button>
+      <button type="submit" id="song-ok" class="primary btn-small">Add</button>
+    </div>
+  </form>
+</div>
+
+{# Asks twice: what goes with the song first, then "Are you sure?". #}
+<div id="remove-modal" class="modal-overlay" hidden>
+  <div class="modal-box modal-box--centered modal-box--confirm" role="dialog" aria-modal="true" aria-labelledby="remove-text" aria-describedby="remove-warning remove-detail">
+    <p id="remove-text"></p>
+    <p id="remove-warning" class="confirm-detail remove-warning">This will delete all sheets/lyrics{% if has_arrangements %}/arrangements{% endif %} associated with this song.</p>
+    <p id="remove-detail" class="muted confirm-detail"></p>
+    <div class="modal-actions">
+      <button type="button" class="btn-small modal-cancel">Cancel</button>
+      <button type="button" id="remove-ok" class="danger btn-small">Remove</button>
+    </div>
+  </div>
+</div>
+
+{# The lead sheets that aren't connected to a song: pick the ones to add. #}
+<div id="pick-modal" class="modal-overlay" hidden>
+  <div class="modal-box modal-box--closable modal-box--pick" role="dialog" aria-modal="true" aria-labelledby="pick-heading">
+    <button type="button" class="modal-close" aria-label="Close">&times;</button>
+    <p id="pick-heading" class="modal-heading">Add from lead sheets</p>
+    <input type="search" id="pick-search" class="pick-search" placeholder="Search title or artist" aria-label="Search lead sheets" autocomplete="off" />
+    <ul id="pick-cards" class="pick-cards"></ul>
+    <div class="modal-actions pick-actions">
+      <button type="button" id="pick-all" class="btn-small">Pick all</button>
+      <button type="button" id="pick-ok" class="primary btn-small" disabled>Add</button>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+{% if not request.session.get('role') %}{% include "_backup.html" %}{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+  window.LIBRARY = {{ library_json|safe }};
+  window.READ_ONLY = {{ 'true' if read_only else 'false' }};
+  // How many files each lead sheet (or song without one) has in Arrangements.
+  window.ARRANGEMENT_FILES = {{ files_json|safe }};
+</script>
+<script src="/static/ui.js?v={{ static_version }}"></script>
+<script src="/static/user-store.js?v={{ static_version }}"></script>
+<script src="/static/keys.js?v={{ static_version }}"></script>
+<script src="/static/library.js?v={{ static_version }}"></script>
+<script src="/static/repertoire.js?v={{ static_version }}"></script>
+{% endblock %}

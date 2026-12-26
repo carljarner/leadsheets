@@ -4,7 +4,9 @@ several versions ("MatRevy 26 - 0.5 op", "Big band", ...). The admin's
 alone, like the archive.
 
 There is no card to create: every sheet has one. Its files go when the
-sheet is deleted, and follow a draft into the archive (move). Per sheet:
+sheet is deleted, and follow a draft into the archive (move). A repertoire
+song without a lead sheet has its files under its own id until it gets one;
+then they move to the sheet (app.py, me_save). Per sheet (or such a song):
 
     DATA_DIR/arrangements/<sheet_id>/index.json   the folders and their files
     DATA_DIR/arrangements/<sheet_id>/<file_id>.<ext>
@@ -92,6 +94,10 @@ def list_all() -> dict[str, list[dict]]:
         p.parent.name: json.loads(p.read_text())["folders"]
         for p in _root().glob("*/index.json")
     }
+
+
+def has_any(sheet_id: str) -> bool:
+    return bool(_read(sheet_id)["folders"])
 
 
 def file_count(sheet_id: str) -> int:
@@ -187,7 +193,8 @@ def delete_file(sheet_id: str, file_id: str) -> None:
 
 
 def move(from_id: str, to_id: str) -> None:
-    """A draft's arrangements, when it moves into the archive as `to_id`.
+    """A draft's arrangements, when it moves into the archive as `to_id`
+    (or a repertoire song's, when it gets the lead sheet `to_id`).
     A version replacing its original adds its folders to the original's;
     a folder whose name is taken there gets " (2)", " (3)", ..."""
     with _lock:

@@ -57,10 +57,12 @@ Carl's repos (web-1, deploys, the repos that depend on this one) is in
 | --- | --- | --- |
 | Routes, roles, archive pages, read API | `app.py`, `sheets.py`, `data_store.py`, `templates/base.html`, `sheets.html`, `sheet.html`, `login.html` | `server.md` |
 | The editor (drawing, editing, Practice mode, PDFs, bundle mode) | `static/leadsheet-editor.js`, `templates/_leadsheet_editor_body.html`, `sheet.html`, `draft.html`, `static/style.css` | `editor.md` |
-| The user's own sheets and setlists (browser or server) | `static/user-store.js`, `user_store.py`, `/me/*` in `app.py` | `user-store.md` |
-| Setlists, gig pages, share links, setlist PDF | `templates/setlists.html`, `setlist.html`, `setlist_view.html`, `_setlist_pdf.html`, `static/setlist-pdf.js`, `shares.py` | `setlists.md` |
-| Arrangements (sheet music per sheet) | `arrangements.py`, `static/arrangements.js`, `templates/arrangements.html` | `arrangements.md` |
-| Chord and key helpers | `chords.py` (only `slugify` is used now) | none |
+| The user's own sheets, setlists, songs and lyrics (browser or server) | `static/user-store.js`, `user_store.py`, `/me/*` in `app.py` | `user-store.md` |
+| Setlists, gig pages, live mode, share links, setlist PDF | `templates/setlists.html`, `setlist.html`, `setlist_view.html`, `setlist_live.html`, `_setlist_pdf.html`, `_date_picker.html`, `static/setlist-pdf.js`, `static/date-picker.js`, `static/live.js`, `shares.py` | `setlists.md` |
+| Repertoire, how songs, sheets and lyrics connect, the sectioned pages | `repertoire.py`, `static/library.js`, `library.css`, `repertoire.js`, `keys.js`, `ui.js`, `templates/repertoire.html`, `sheets.html`, `lyrics.html` | `library.md` |
+| Lyrics editor and PDF | `lyrics.py`, `lyrics_pdf.py`, `static/lyrics-editor.js`, `lyrics-render.js`, `templates/lyrics_editor.html` | `lyrics.md` |
+| Arrangements (sheet music per song) | `arrangements.py`, `static/arrangements.js`, `templates/arrangements.html` | `arrangements.md` |
+| Chord and key helpers | `chords.py` (`slugify` and the key helpers are used), `static/keys.js` | none |
 
 ## Hosting & data flow
 
@@ -71,9 +73,10 @@ Carl's repos (web-1, deploys, the repos that depend on this one) is in
   Everything is flat JSON written atomically by `data_store.py` (temp file +
   rename):
   - `leadsheets/<id>.json`: the archive, one sheet each.
-  - `users/admin/{sheets,setlists}/<id>.json`: the admin's own drafts,
-    versions and setlists.
-  - `arrangements/<sheet_id>/index.json` + `<file_id>.<ext>`.
+  - `users/admin/{sheets,setlists,repertoire,lyrics}/<id>.json`: the admin's
+    own drafts and versions, setlists, songs and lyrics.
+  - `arrangements/<sheet_id>/index.json` + `<file_id>.<ext>` (under the
+    song's id while it has no lead sheet).
   - `shares.json`: share-link tokens.
 - Env vars (all in Coolify): `ADMIN_PASSWORD`, `VIEWER_PASSWORD` (optional),
   `SESSION_SECRET`, `API_TOKEN` (one per consumer; James Band holds one),
@@ -91,10 +94,10 @@ Carl's repos (web-1, deploys, the repos that depend on this one) is in
 
 | Who | How | Sees | Writes |
 | --- | --- | --- | --- |
-| Visitor | nothing | the editor, their own sheets and setlists (in their browser) | only their browser |
-| Viewer | `VIEWER_PASSWORD` at `/login` | + the archive, the admin's drafts (`/drafts/{id}`), Arrangements, all read-only, Practice mode only | only their browser |
-| Admin | `ADMIN_PASSWORD` at `/login` | everything | the archive, own sheets/setlists on the server, Arrangements, share links |
-| Share link | `/gig/<token>` | one setlist, its charts and their Arrangements files | nothing |
+| Visitor | nothing | the editor, their own repertoire, sheets, lyrics and setlists (in their browser) | only their browser |
+| Viewer | `VIEWER_PASSWORD` at `/login` | + the archive, the admin's drafts (`/drafts/{id}`), repertoire, lyrics (`/lyrics/{id}`) and Arrangements, all read-only, Practice mode only | only their browser |
+| Admin | `ADMIN_PASSWORD` at `/login` | everything | the archive, own sheets, setlists, repertoire and lyrics on the server, Arrangements, share links |
+| Share link | `/gig/<token>` | one setlist with its notes, its charts, their Arrangements files and their lyrics (in live mode and as a PDF) | nothing |
 | Another site | `Authorization: Bearer <API_TOKEN>` | `/api/sheets`, `/api/sheets/{id}` | nothing |
 
 `/login` is linked from nowhere and sent with `noindex`. Sessions last 90
@@ -108,8 +111,8 @@ days (Starlette signed cookie). Roles live in `request.session["role"]`.
   itself is always light "paper" and uses the MuseJazz fonts.
 - Reuse `.btn-small`, the round drawn `+` buttons, `.page-tabs`, the modal
   and confirm styles already in `style.css` rather than adding new ones.
-- `style.css` is global and also styles MatRevy's copy of the editor, so
-  scope new rules for app pages to their own classes.
+- `style.css` is global and also styles MatRevy's copy of the editor, so new
+  rules for app pages go in `library.css`, which every page loads after it.
 
 ## Adding a page or feature
 
@@ -123,9 +126,10 @@ days (Starlette signed cookie). Roles live in `request.session["role"]`.
 
 ## Known issues
 
-- `chords.py` still holds James Band's chord parser and key helpers; only
-  `slugify` is used. The JS has its own copies (`setlist-pdf.js` mirrors
-  `read_key` and the key spellings).
+- `chords.py` still holds James Band's chord parser; only `slugify` and the
+  key helpers (`clean_key`, and `read_key` and friends for the lyrics PDF)
+  are used. The JS has its own copies
+  (`keys.js` mirrors `read_key` and the key spellings).
 - Visitors' sheets are only in their browser; Safari drops them after 7 days
   without a visit. Export backup / Import is the answer for now. Friend
   accounts (per-user folders under `users/`) are planned; records already

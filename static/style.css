@@ -617,7 +617,6 @@ textarea:focus {
 .date-picker__trigger:hover { background: var(--surface-alt); color: var(--text); }
 .date-picker.open .date-picker__trigger,
 .date-picker__trigger:focus { outline: none; border-color: var(--accent); }
-.date-picker__trigger--error { border-color: var(--accent); }
 
 .date-picker__panel {
   position: absolute;
@@ -708,11 +707,12 @@ textarea:focus {
 }
 .leadsheets-toolbar .leadsheets-toolbar-actions { grid-column: 3; justify-self: end; }
 
-.leadsheets-search {
+/* "input" so its corners win over the round ones of input[type="search"]. */
+input.leadsheets-search {
   grid-column: 2;
   width: 100%;
   box-sizing: border-box;
-  border-radius: var(--radius);
+  border-radius: 6px;
 }
 
 .setlist-card.leadsheet-card[hidden] { display: none; }
@@ -720,7 +720,7 @@ textarea:focus {
 
 @media (max-width: 600px) {
   .leadsheets-toolbar { grid-template-columns: 1fr auto; }
-  .leadsheets-search { grid-column: 1 / -1; grid-row: 2; }
+  input.leadsheets-search { grid-column: 1 / -1; grid-row: 2; }
   .leadsheets-toolbar .leadsheets-toolbar-actions { grid-column: 2; }
 }
 
@@ -799,17 +799,12 @@ textarea:focus {
   padding: 0 1.25rem 1.1rem;
 }
 
-.arr-sheet-row,
 .arr-file {
   display: flex;
   align-items: center;
   gap: 0.6rem;
   min-height: 2rem;
 }
-.arr-sheet-row { padding: 0.35rem 0.75rem; background: var(--surface-alt); border-radius: 6px; }
-.arr-sheet-row + .arr-sheet-row { margin-top: 0.3rem; }
-.arr-sheet-link { font-weight: 600; text-decoration: none; }
-.arr-sheet-link:hover { text-decoration: underline; }
 
 /* PDF / MSC / Chart badges. */
 .arr-kind {
@@ -825,7 +820,6 @@ textarea:focus {
 }
 .arr-kind--pdf { background: var(--text-dim); }
 .arr-kind--msc { background: var(--accent); }
-.arr-kind--sheet { background: var(--accent-2); }
 
 .arr-folder {
   border: 1px solid rgba(255,255,255,0.1);
@@ -879,10 +873,6 @@ a.arr-file__open:hover { color: var(--accent-2); text-decoration: underline; }
 .arr-upload-item__file { overflow-wrap: anywhere; }
 .modal-box p.arr-modal-error { color: var(--accent); font-weight: 400; font-size: 0.85rem; margin: -0.3rem 0 1rem; }
 
-/* The gig page's cards: the song's place in the setlist and its key. */
-.arr-position { color: var(--text-dim); font-size: 0.85rem; flex-shrink: 0; }
-.arr-key { color: var(--accent-2); font-size: 0.85rem; white-space: nowrap; flex-shrink: 0; }
-
 @media (max-width: 800px) { .arr-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 600px) {
   .arr-cards { grid-template-columns: minmax(0, 1fr); }
@@ -899,39 +889,9 @@ a.arr-file__open:hover { color: var(--accent-2); text-decoration: underline; }
 }
 .back-link:hover { color: var(--accent-2); }
 /* The back link takes the toolbar's place under the tabs. */
-.back-link + .setlists-toolbar,
-.back-link + #gig > .setlists-toolbar { margin-top: 0.5rem; }
+.back-link + .setlists-toolbar { margin-top: 0.5rem; }
 .setlist-card__songs { margin: 0.5rem 0 0; }
 .setlists-backup { margin-top: 2.5rem; max-width: 520px; }
-
-.gig-toolbar { align-items: flex-start; flex-wrap: wrap; }
-.gig-title h1 { margin-bottom: 0.2rem; }
-.gig-title p { margin: 0; }
-.gig-actions { margin-top: 0.4rem; justify-content: flex-end; }
-/* Edit, Share and PDF one size, evenly spaced. */
-.gig-actions button, .gig-actions .button-link {
-  box-sizing: border-box;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 8.5rem;
-  height: 2.1rem;
-  padding-top: 0;
-  padding-bottom: 0;
-}
-.gig-actions .save-status:empty { display: none; }
-/* View, before the new setlist's first save. */
-.gig-actions .button-link.is-disabled { opacity: 0.4; pointer-events: none; }
-/* A pause: the next set's heading, across the whole row of cards. */
-.gig-set {
-  grid-column: 1 / -1;
-  margin-top: 0.75rem;
-  font-family: 'Bebas Neue', sans-serif;
-  letter-spacing: 0.05em;
-  font-size: 1.1rem;
-  color: var(--text-dim);
-}
-.gig-set:first-child { margin-top: 0; }
 
 /* ---------- Lead sheet editor ---------- */
 @font-face {
@@ -2020,57 +1980,7 @@ input.top-box__search {
 }
 .mine-tag { margin-left: 0.4rem; font-size: 0.7rem; color: var(--accent-2); }
 
-/* The Share and PDF menus: a list styled like the pick list. */
-.setlist-menu__list {
-  position: absolute;
-  right: 0;
-  top: calc(100% + 0.4rem);
-  z-index: 20;
-  width: 20.5rem; /* room for longer setlist names */
-  max-width: calc(100vw - 2rem);
-  max-height: min(420px, 70vh);
-  overflow-y: auto;
-  list-style: none;
-  margin: 0;
-  padding: 0.5rem;
-  background: var(--surface);
-  border: 1px solid rgba(255,255,255,0.12);
-  border-radius: var(--radius);
-  box-shadow: 0 12px 32px rgba(0,0,0,0.45);
-}
-.setlist-menu__item {
-  display: block;
-  width: 100%;
-  margin-bottom: 0.3rem;
-  padding: 0.4rem 0.6rem;
-  background: var(--surface-alt);
-  border: 1px solid rgba(255,255,255,0.08);
-  border-radius: 6px;
-  color: var(--text);
-  text-align: left;
-  text-transform: none;
-  letter-spacing: normal;
-  font-size: 0.85rem;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  transition: border-color 0.15s, background 0.15s;
-}
-.setlist-menu__item:hover { background: var(--surface-alt); color: var(--text); border-color: var(--accent-2); }
-
-.setlist-name { display: flex; flex-direction: column; gap: 0.35rem; }
-.setlist-name__row { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; }
-.setlist-name__row input { flex: 1; min-width: 0; border-radius: 6px; }
-.setlist-name__row > button { flex: none; }
-.setlist-name__row input { flex-basis: 12rem; }
-.setlist-date { flex: none; }
-.setlist-date .date-picker__trigger { min-width: 11.5rem; }
-/* Name, date and Duplicate the same height. */
-.setlist-name__row input,
-.setlist-date .date-picker__trigger,
-.setlist-name__row > button { box-sizing: border-box; height: 2.3rem; padding-top: 0; padding-bottom: 0; }
 .date-picker__clear { width: 100%; margin-top: 0.75rem; }
-.setlist-menu__item { display: flex; justify-content: space-between; gap: 0.75rem; }
 
 /* Below Choose songs in the left column. */
 .top-box.top-box--backup { flex: none; height: auto; }
@@ -2162,9 +2072,9 @@ table.setlist-table td.drag-handle:active { cursor: grabbing; }
 .setlist-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
-  gap: 1.5rem;
+  gap: 1.25rem;
   align-items: start;
-  margin-top: 1rem;
+  margin-top: 1.5rem;
 }
 .setlist-layout__side {
   display: flex;
@@ -2173,7 +2083,6 @@ table.setlist-table td.drag-handle:active { cursor: grabbing; }
   position: sticky;
   top: 1rem;
 }
-.setlist-layout__main .setlist-wrap { margin-top: 1rem; }
 /* Short enough that the Backup box under it still fits on screen. */
 .top-box--picker { flex: none; height: clamp(280px, calc(100vh - 21rem), 640px); }
 @media (max-width: 900px) {
@@ -2326,15 +2235,10 @@ table.setlist-table tr.setlist-break-row:hover .setlist-break-cell__delete { opa
   background: var(--accent);
   transition: width 0.2s ease;
 }
-.bundle-actions { display: flex; gap: 0.75rem; align-items: center; justify-self: end; }
 /* Delete alone, centred under the setlist. */
 .setlist-actions { justify-content: center; }
 .setlist-actions button { width: 8.5rem; justify-content: center; text-align: center; }
-/* Duplicate's dialog: a name and a date, the picker as wide as the name. */
-.duplicate-box { max-width: 340px; text-align: left; }
-.duplicate-box .date-picker__trigger { width: 100%; min-width: 0; }
-.duplicate-box input { border-radius: 6px; }
-/* The gig page's Link: the setlist's share link. The link and Copy on one
+/* The setlist page's Share link. The link and Copy on one
    row; Turn off (or Create link) centred below, and in its place the
    question when Turn off asks first. */
 .share-box { position: relative; max-width: 460px; }
@@ -2383,7 +2287,6 @@ table.setlist-table tr.setlist-break-row:hover .setlist-break-cell__delete { opa
 }
 /* A setlist card with a share link. */
 .setlist-card__shared { margin-left: 0.4rem; font-size: 0.7rem; color: var(--accent-2); }
-.modal-box--centered p.duplicate-error { color: var(--accent); font-weight: 400; font-size: 0.85rem; margin: -0.3rem 0 1rem; }
 /* The sheet is drawn here, off screen, for the PDF. Not display:none or
    visibility:hidden -- the capture copies each element's computed style. */
 .bundle-render {
@@ -2423,18 +2326,3 @@ table.setlist-table tr.setlist-break-row:hover .setlist-break-cell__delete { opa
 body.ls-readonly .mode-box,
 body.ls-readonly #save-btn,
 body.ls-readonly #delete-btn { display: none !important; }
-
-/* Share and PDF's menu on the Setlist page: Sheets, or Sheets + setlist.
-   Opens upwards, centred on Share and flush right under PDF. */
-.bundle-menu { position: relative; }
-.setlist-menu__list.bundle-menu__list {
-  top: auto;
-  bottom: calc(100% + 0.4rem);
-  right: auto;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 12rem;
-}
-.bundle-menu--end .setlist-menu__list.bundle-menu__list { left: auto; right: 0; transform: none; }
-.bundle-menu__list li:last-child .setlist-menu__item { margin-bottom: 0; }
-.setlist-actions .bundle-menu__list button { width: 100%; justify-content: flex-start; text-align: left; }

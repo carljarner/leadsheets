@@ -9,44 +9,80 @@ How the code works (internals, contracts, landmines) is in `CLAUDE.md` and
 `.claude/rules/`; this file is about what the site does and how it's run.
 
 A **viewer** logs in there too, with the viewer password, and sees what the
-admin sees, read-only: the archive and the admin's drafts in Practice mode
-(no Customize, drafts at `/drafts/{id}`) and the Arrangements tab, where
-files can be opened and downloaded. Lead Sheets lists the admin's Drafts,
-the Archive, then the viewer's own sheets (in their browser, as for any
-visitor). Every write is the admin's alone.
+admin sees, read-only: the repertoire, the lyrics, the archive and the
+admin's drafts in Practice mode (no Customize, drafts at `/drafts/{id}`) and
+the Arrangements tab, where files can be opened and downloaded. Lead Sheets
+ends with the viewer's own sheets (in their browser, as for any visitor).
+Every write is the admin's alone.
+
+The tabs are Setlist, Lyrics, Lead Sheets, Arrangements (admin and viewers)
+and Repertoire. The **repertoire** is the list of songs you play, and the
+other tabs mirror it: **Repertoire** (the songs that have one) and
+**Missing** (the songs that don't, each a link to make it). New songs are
+only added under Repertoire, so Lyrics and Lead Sheets have no **+**. Lyrics
+or sheets that belong to no song are listed last, under **Not connected**,
+which is only there when there are any.
 
 - **Setlist** (`/setlist`): your setlists as gig cards (name, date, number
-  of songs), upcoming and past. **+** opens the editor (`/setlist/edit`):
-  pick from your own sheets (and, for the admin, the archive), put them in
-  order (with pauses between sets) and choose each one's key. A card opens
-  the setlist as a gig (`/setlist/view`), read-only: a card per song with
-  its chart, opened in Practice mode in the setlist's key (`?key=`), and
-  its Arrangements files. Both download one PDF: a setlist page, then every
-  chart in that order and key.
-  - **Share links** (admin): **Link** on a gig page makes a secret link,
-    `/gig/<token>`, for the band. Anyone with it, logged in or not, sees
-    that gig read-only, without the tabs: the charts in the setlist's key,
-    the Arrangements files of its songs and the PDF. Nothing outside the
+  of songs), upcoming and past. A card opens the setlist's own page
+  (`/setlist/view`), laid out like a gig on the James Band intern app, and
+  **+** opens that of a new one: date, venue (the setlist's name) and notes,
+  which save by themselves, next to the songs with artist, key and the key
+  they're played in. A song opens its lead sheet in Practice mode in the
+  setlist's key (`?key=`). **Edit** opens the editor (`/setlist/edit`): pick
+  from your own sheets (and, for the admin, the archive), put them in order
+  (with pauses between sets) and choose each one's key; **View** goes back.
+  **Lead sheets** makes one PDF of every sheet in order: in the original
+  keys, in the setlist's keys (transposed), or as a whole setlist
+  (transposed, after a setlist page and with a page before each set).
+  **Custom** does it for the songs you pick.
+  - **Live mode** (`/setlist/live`): the gig on stage, one song at a time,
+    as lead sheets or lyrics, in the setlist's keys. Arrow keys, a page-turn
+    pedal, swipes or clicks change song, `L` switches between sheets and
+    lyrics, `F` is fullscreen. Everything is loaded at the start, so it
+    keeps working without a network.
+  - **Share links** (admin): **Share link** on a setlist's page makes a secret
+    link, `/gig/<token>`, for the band. Anyone with it, logged in or not, sees
+    that page read-only, without the tabs: the details and notes, the lead
+    sheets in the setlist's key, the PDFs, and live mode with the songs'
+    lyrics. **Lyrics** downloads one PDF of all the songs' lyrics, each in
+    the setlist's key, after a page listing the songs without any.
+    **Overview** and **Arrangements**, above the songs, switch between the
+    list and cards with the songs' Arrangements files. Nothing outside the
     setlist is served, and an unknown token gets a 404. **Turn off**
     removes the link (as does deleting the setlist); **Create link** then
     makes a new one; the old one stays off. Tokens live in
     `DATA_DIR/shares.json` (`shares.py`). `/gig/` pages send `noindex` and
     `no-referrer`.
-- **Lead Sheets** (`/sheets`): your own sheets, with **Export backup** and
-  **Import**. Open one to transpose it, follow its links and print it or
-  save it as a PDF. **Customize** makes your own version of a sheet to
+- **Lyrics** (`/lyrics`): an A4 page in two columns per song, with section
+  headings and blue or red highlights. Saves by itself. On a phone they can
+  only be read, shared and saved as a PDF.
+- **Lead Sheets** (`/sheets`): your sheets, with **Export backup** and
+  **Import**. A song under **Missing** opens a new sheet for it. A sheet
+  belongs to the song it was made for or added with (**Add from lead
+  sheets**), or else to the one with the same title; lyrics work the same
+  way. Open one to transpose it, follow its links and print
+  it or save it as a PDF. **Customize** makes your own version of a sheet to
   change as you like. If the original is deleted, its versions become
-  sheets of their own. The admin also sees the **Archive** here. To
+  sheets of their own. The admin also sees the archive here. To
   everyone else, `/sheets/{id}` and `/sheets/{id}/json` return 404.
-- **Arrangements** (`/arrangements`, admin; read-only for a viewer): sheet music for each of
-  the admin's sheets, drafts and archive. Every sheet has a card (there is
-  no other way to make one): it links to the lead sheet, then holds named,
-  collapsible folders (e.g. "MatRevy 26 - 0.5 op") of PDF and MuseScore
+- **Arrangements** (`/arrangements`, admin; read-only for a viewer): sheet
+  music for each repertoire song, and for the admin's sheets that belong to
+  none. A card holds named, collapsible folders (e.g. "MatRevy 26 - 0.5 op") of PDF and MuseScore
   files, up to 15 MB each. A draft's arrangements follow it into the
   archive (a version's are added to its original's), and deleting a sheet
   deletes its arrangements.
-- **Create New** (`/draft?mode=edit#new`): the editor, straight away.
-  (`/new` redirects there.)
+- **Repertoire** (`/repertoire`): your songs with title, artist and key, and
+  an icon for each thing a song has: lyrics (a paper), a lead sheet (a note)
+  and arrangements (a clef). The icon opens it. Saves by itself.
+  The **+** at the top asks for a new song's title and artist, the one under
+  the table adds a row to type them in, and **Add from lead sheets** adds the
+  songs of sheets you already have.
+  Everything else hangs on the repertoire, so removing a song (**×**) also
+  deletes its lead sheet (from the archive too) with your versions of it, its
+  lyrics and its arrangements. It asks twice first.
+- **Making lead sheets** (from a song under **Missing**; the old `/new`
+  redirects to Repertoire):
   - **Admin** can switch any archive sheet into Edit mode to save or
     delete it. New sheets start as drafts; the **Saved in** box (Archive /
     Draft) at the top of Edit mode moves a draft into the archive, one way
@@ -60,21 +96,21 @@ visitor). Every write is the admin's alone.
   `Authorization: Bearer <token>`. It is meant to be called server to
   server, so it has no CORS.
 
-### Your own sheets and setlists
+### Your own things
 
-Everyone's own sheets (drafts and versions made with Customize) and setlists
-go through `static/user-store.js`, which has two backends with the same
+Everyone's own sheets (drafts and versions made with Customize), setlists,
+repertoire and lyrics go through `static/user-store.js`, which has two backends with the same
 methods:
 
-- **Admin:** on the server, as `DATA_DIR/users/admin/{sheets,setlists}/<id>.json`
+- **Admin:** on the server, as
+  `DATA_DIR/users/admin/{sheets,setlists,repertoire,lyrics}/<id>.json`
   (`user_store.py`, served at `/me/<kind>/<id>`), so they're the same on
   every device. The first visit after this change copies up whatever the
   admin's browser held.
 - **Everyone else:** in their browser's localStorage, since they have no
   accounts. These don't sync between devices, and
   clearing site data deletes them. Safari also deletes them after 7 days of
-  use without a visit. **Export backup** and **Import** (on Lead Sheets and
-  Setlist) move them between browsers or restore them. Import merges by id,
+  use without a visit. **Export backup** and **Import** (on every tab) move them between browsers or restore them. Import merges by id,
   and of two copies the newer one wins.
 
 Every record has a random id and `updated_at`, so giving visitors accounts

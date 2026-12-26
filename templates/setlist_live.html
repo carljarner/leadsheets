@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}Live{% endblock %}
+{% block topbar %}{% endblock %}
+{% block page_nav %}{% endblock %}
+{% block container_class %}live-container{% endblock %}
+{% import "_setlist_pdf.html" as pdf %}
+{% block content %}
+{# A setlist on stage (static/live.js): its charts or lyrics one song at a
+   time, with the setlist alongside. #}
+<div class="live">
+  {# Small screens and tablets: just the sheet, under a bar whose burger
+     opens the setlist as a drawer. #}
+  <header class="live__bar">
+    <button type="button" id="live-menu" class="live__burger" aria-label="Setlist" aria-expanded="false" aria-controls="live-side">
+      <span></span><span></span><span></span>
+    </button>
+    <div class="live__bar-title" id="live-bar-title"></div>
+    <div class="live__bar-count muted" id="live-bar-count"></div>
+  </header>
+  <div class="live__backdrop" id="live-backdrop" hidden></div>
+  <aside class="live__side" id="live-side">
+    <a id="live-back" class="back-link live__back" href="{{ shared.home if shared else '/setlist' }}">‹ Setlist</a>
+    <div class="live__gig">
+      <div class="live__venue" id="live-name"></div>
+      <div class="live__date muted" id="live-date"></div>
+    </div>
+    <div class="view-switch" role="group" aria-label="Show">
+      <button type="button" data-mode="sheets" aria-pressed="true" title="Lead sheets (L switches)">Lead sheets</button>
+      <button type="button" data-mode="lyrics" aria-pressed="false" title="Lyrics (L switches)">Lyrics</button>
+    </div>
+    <button type="button" id="live-fullscreen" class="btn-small live__fullscreen">Fullscreen</button>
+    <nav id="live-songs" class="live__songs" aria-label="Setlist"></nav>
+  </aside>
+  <div class="live__stage" id="live-stage">
+    <div id="live-sheet" class="live__sheet"></div>
+    <div class="live__tap live__tap--prev" aria-hidden="true">&lsaquo;</div>
+    <div class="live__tap live__tap--next" aria-hidden="true">&rsaquo;</div>
+  </div>
+</div>
+
+{# The editor's own sheet page, off screen: each song is drawn here and its
+   markup copied onto the stage. #}
+<div class="bundle-render" aria-hidden="true">
+  {% include "_leadsheet_editor_body.html" %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  window.LIBRARY = {{ library_json|safe }};
+  {% if shared_json %}window.SHARED_GIG = {{ shared_json|safe }};{% endif %}
+</script>
+{{ pdf.scripts(sheet_json) }}
+<script src="/static/library.js?v={{ static_version }}"></script>
+<script src="/static/lyrics-render.js?v={{ static_version }}"></script>
+<script src="/static/live.js?v={{ static_version }}"></script>
+{% endblock %}

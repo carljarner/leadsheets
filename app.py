@@ -1,6 +1,7 @@
 import hashlib
 import json
 import os
+import re
 import secrets
 from pathlib import Path
 from urllib.parse import quote
@@ -9,9 +10,13 @@ from fastapi import FastAPI, Form, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from starlette.concurrency import run_in_threadpool
 from starlette.middleware.sessions import SessionMiddleware
 
 import arrangements
+import lyrics
+import lyrics_pdf
+import repertoire
 import shares
 import sheets
 import user_store
@@ -24,8 +29,8 @@ def _secrets(name: str) -> list[str]:
 
 
 ADMIN_PASSWORDS = _secrets("ADMIN_PASSWORD")
-# Optional: sees what the admin sees (the archive, the admin's drafts and
-# their Arrangements), read-only.
+# Optional: sees what the admin sees (the archive, the admin's drafts,
+# repertoire, lyrics and Arrangements), read-only.
 VIEWER_PASSWORDS = _secrets("VIEWER_PASSWORD")
 # One token per site that reads the archive (e.g. the James Band intern app).
 API_TOKENS = _secrets("API_TOKEN")
@@ -78,8 +83,8 @@ def is_admin(request: Request) -> bool:
 
 
 def can_view(request: Request) -> bool:
-    """The admin, or a viewer: may see the archive, the admin's drafts and
-    their Arrangements. Only the admin may change them."""
+    """The admin, or a viewer: may see the archive and the admin's drafts,
+    repertoire, lyrics and Arrangements. Only the admin may change them."""
     return role(request) in ("admin", "viewer")
 
 
@@ -119,6 +124,16 @@ async def hide_login(request: Request, call_next):
         # passed on in the Referer of links followed from it.
         response.headers["X-Robots-Tag"] = "noindex, nofollow"
         response.headers["Referrer-Policy"] = "no-referrer"
+    return response
+
+
+@app.middleware("http")
+async def drop_prefetched(request: Request, call_next):
+    # A tab the browser fetched ahead on hover (base.html's speculation
+    # rules) is from before this change, and would be shown without it.
+    response = await call_next(request)
+    if request.method not in ("GET", "HEAD"):
+        response.headers["Clear-Site-Data"] = '"prefetchCache"'
     return response
 
 
@@ -164,22 +179,138 @@ async def home():
     return RedirectResponse("/sheets")
 
 
+# ── The library: a user's repertoire, and the sheets, lyrics and
+# arrangements of its songs ──────────────────────────────────────────────
+# Everyone has one (static/user-store.js), so the pages draw it themselves
+# (static/library.js). What the page gets from here is the archive, and, for
+# a viewer, the admin's whole library to look at.
+
+def _library(request: Request) -> dict:
+    library: dict = {"archive": _catalog(request)}
+    if role(request) == "viewer":
+        library.update(
+            readOnly=True,
+            songs=user_store.list_docs(ADMIN_USER, "repertoire"),
+            sheets=[
+                {k: d[k] for k in ("id", "title", "artist", "key", "based_on", "version_name") if k in d}
+                for d in _drafts()
+            ],
+            lyrics=[
+                {k: v for k, v in d.items() if k != "blocks"}
+                for d in user_store.list_docs(ADMIN_USER, "lyrics")
+            ],
+        )
+    return library
+
+
 @app.get("/sheets", response_class=HTMLResponse)
 async def sheets_page(request: Request):
-    # Everyone's own sheets are drawn by the page (static/user-store.js); the
-    # archive is for the admin and viewers, and viewers see the admin's drafts.
-    archive = _archive(request)
-    # Versions live under their song (its Versions box), not as cards.
-    shared_drafts = [d for d in _drafts() if not d.get("based_on")] if role(request) == "viewer" else []
+    return templates.TemplateResponse(request, "sheets.html", {"library_json": _json(_library(request))})
+
+
+@app.get("/repertoire", response_class=HTMLResponse)
+async def repertoire_page(request: Request):
+    # Which songs have arrangements, by their lead sheet's id or their own
+    # (see arrangements.py). Nothing for a visitor, who has no Arrangements.
+    files = None
+    if can_view(request):
+        files = {
+            sheet_id: sum(len(f["files"]) for f in folders)
+            for sheet_id, folders in arrangements.list_all().items()
+        }
     return templates.TemplateResponse(
         request,
-        "sheets.html",
+        "repertoire.html",
         {
-            "sheets": archive,
-            "shared_drafts": shared_drafts,
-            "archive_ids_json": _json([s["id"] for s in archive]),
+            "library_json": _json(_library(request)),
+            "files_json": _json(files),
+            "has_arrangements": files is not None,
+            "read_only": role(request) == "viewer",
         },
     )
+
+
+@app.get("/lyrics", response_class=HTMLResponse)
+async def lyrics_page(request: Request):
+    return templates.TemplateResponse(
+        request,
+        "lyrics.html",
+        {"library_json": _json(_library(request)), "read_only": role(request) == "viewer"},
+    )
+
+
+@app.get("/lyrics/edit", response_class=HTMLResponse)
+async def lyrics_edit_page(request: Request):
+    # The lyrics are the user's own: the page loads them from the id in the
+    # URL's #fragment (#new for new ones, ?song=<id> naming their song).
+    if role(request) == "viewer":
+        return RedirectResponse("/lyrics")
+    return templates.TemplateResponse(
+        request,
+        "lyrics_editor.html",
+        {"library_json": _json(_library(request)), "doc_json": "null", "links_json": "[]", "read_only": False},
+    )
+
+
+@app.post("/lyrics/pdf")
+async def lyrics_pdf_make(request: Request):
+    """The lyrics sent along as an A4 PDF, for the phone page's PDF and Share
+    buttons. Nothing is stored: a visitor's lyrics are only in their browser."""
+    try:
+        doc = lyrics.clean_for_pdf(await _read_json(request))
+    except (ValueError, TypeError) as exc:
+        return Response(content=str(exc), status_code=400)
+    pdf = await run_in_threadpool(lyrics_pdf.build, [doc])
+    return Response(content=pdf, media_type="application/pdf", headers={"Cache-Control": "no-store"})
+
+
+@app.get("/lyrics/{lyrics_id}", response_class=HTMLResponse)
+async def shared_lyrics_page(request: Request, lyrics_id: str):
+    # The admin's lyrics, for a viewer to read. (The admin edits them at
+    # /lyrics/edit#<id>.)
+    if not can_view(request):
+        raise HTTPException(status_code=404)
+    try:
+        doc = user_store.get_doc(ADMIN_USER, "lyrics", lyrics_id)
+    except KeyError:
+        raise HTTPException(status_code=404)
+    return templates.TemplateResponse(
+        request,
+        "lyrics_editor.html",
+        {
+            "library_json": _json({"archive": [], "readOnly": True}),
+            "doc_json": _json(doc),
+            "links_json": _json(_practice_links(lyrics_id)),
+            "read_only": True,
+        },
+    )
+
+
+def _practice_links(lyrics_id: str) -> list[dict]:
+    """The YouTube and Spotify links of the lead sheet of the lyrics' song,
+    for the lyrics page's Links box. The same as Library.practiceLinks in
+    static/library.js."""
+    songs = user_store.list_docs(ADMIN_USER, "repertoire")
+    ref = next((s.get("sheet") for s in songs if s.get("lyrics") == lyrics_id), None)
+    sheet = _sheet_of(ref) if ref else None
+    if not sheet:
+        return []
+    return [
+        {"label": label, "url": sheet[field]}
+        for field, label in (("youtube_url", "YouTube"), ("spotify_url", "Spotify"))
+        if str(sheet.get(field) or "").lower().startswith(("http://", "https://"))
+    ]
+
+
+def _sheet_of(ref: dict) -> dict | None:
+    """The sheet a repertoire song is connected to ({"id", "source"}), or
+    None when it's gone."""
+    try:
+        if ref["source"] == "local":
+            return user_store.get_doc(ADMIN_USER, "sheets", ref["id"])
+        return sheets.get_leadsheet(ref["id"])
+    except KeyError:
+        return None
 
 
 async def _read_json(request: Request) -> dict:
@@ -237,7 +368,12 @@ def _sheet_page(request: Request, leadsheet_id: str, back: dict) -> Response:
     return templates.TemplateResponse(
         request,
         "sheet.html",
-        {"sheet": sheet, "sheet_json": _json(sheet), "config_json": _json(config), "back": back},
+        {
+            "sheet": sheet,
+            "sheet_json": _json(sheet),
+            "config_json": _json(config),
+            "back": back,
+        },
     )
 
 
@@ -283,7 +419,7 @@ def _catalog(request: Request) -> list[dict]:
     ]
 
 
-# What the editor draws off screen before the first sheet of a PDF.
+# What the editor draws off screen before the first sheet of a PDF or live mode.
 _BLANK_SHEET = {"id": "", "title": "", "artist": "", "key": "", "elements": []}
 
 
@@ -295,27 +431,35 @@ async def setlists_page(request: Request):
 
 @app.get("/setlist/edit", response_class=HTMLResponse)
 async def setlist_edit_page(request: Request):
-    # Gets the archive to pick from and fetches each archive sheet when
-    # making the PDF.
-    return templates.TemplateResponse(
-        request,
-        "setlist.html",
-        {"sheets_json": _json(_catalog(request)), "sheet_json": _json(_BLANK_SHEET)},
-    )
+    # Gets the archive to pick from.
+    return templates.TemplateResponse(request, "setlist.html", {"sheets_json": _json(_catalog(request))})
 
 
 @app.get("/setlist/view", response_class=HTMLResponse)
 async def setlist_view_page(request: Request):
-    # The setlist as a gig, read-only: a card per song with its chart (in
-    # the setlist's key) and, for the admin and viewers, its Arrangements.
+    # The setlist's own page: its details, which save by themselves, and its
+    # songs, each opening its lead sheet in the setlist's key.
     return templates.TemplateResponse(
         request,
         "setlist_view.html",
         {
             "sheets_json": _json(_catalog(request)),
             "sheet_json": _json(_BLANK_SHEET),
-            "folders_json": _json(arrangements.list_all() if can_view(request) else {}),
         },
+    )
+
+
+@app.get("/setlist/live", response_class=HTMLResponse)
+async def setlist_live_page(request: Request):
+    # The setlist on stage: its charts (or lyrics) one song at a time. A
+    # viewer's setlist plays the admin's sheets, so it gets their lyrics too.
+    library = _library(request)
+    if library.get("readOnly"):
+        library["lyrics"] = user_store.list_docs(ADMIN_USER, "lyrics")
+    return templates.TemplateResponse(
+        request,
+        "setlist_live.html",
+        {"library_json": _json(library), "sheet_json": _json(_BLANK_SHEET)},
     )
 
 
@@ -333,8 +477,9 @@ async def setlist_draft_page(request: Request):
 
 @app.get("/new")
 async def new_page():
-    # Create New used to be a page of its own; it now opens the editor.
-    return RedirectResponse("/draft?mode=edit#new")
+    # Create New used to be a page of its own. Sheets are now made for the
+    # songs of the repertoire.
+    return RedirectResponse("/repertoire")
 
 
 @app.get("/draft", response_class=HTMLResponse)
@@ -353,14 +498,13 @@ def _draft_page(request: Request, back: dict) -> Response:
             sheet_id: sum(len(f["files"]) for f in folders)
             for sheet_id, folders in arrangements.list_all().items()
         }
-    # The archive's ids, so versions whose original was deleted from it (or,
-    # for everyone but the admin, all versions of archive sheets) turn into
-    # sheets of their own.
-    archive_ids = [s["id"] for s in _archive(request)]
+    # The archive comes with the library, so versions whose original was
+    # deleted from it (or, for everyone but the admin, all versions of archive
+    # sheets) turn into sheets of their own.
     return templates.TemplateResponse(
         request,
         "draft.html",
-        {"config_json": _json(config), "archive_ids_json": _json(archive_ids), "back": back},
+        {"config_json": _json(config), "library_json": _json(_library(request)), "back": back},
     )
 
 
@@ -385,8 +529,9 @@ async def shared_draft_page(request: Request, draft_id: str):
 
 # ── Arrangements: sheet music for each of the admin's sheets ──────────
 # The admin's and viewers' (read-only), like the archive: a 404 for everyone
-# else. Every archive sheet and draft has a card; its files sit in named
-# folders (arrangements.py).
+# else. Every repertoire song has a card, and so has every archive sheet and
+# draft not connected to one; the files sit in named folders
+# (arrangements.py).
 
 def _drafts() -> list[dict]:
     """The admin's drafts, by title."""
@@ -395,19 +540,18 @@ def _drafts() -> list[dict]:
 
 
 def _arrangement_sheet(request: Request, sheet_id: str, write: bool = False) -> None:
-    """Only the admin's sheets, archive or draft, have arrangements. Viewers
-    may open and download them; only the admin may change them."""
+    """Only the admin's sheets, archive or draft, and repertoire songs have
+    arrangements. Viewers may open and download them; only the admin may
+    change them."""
     if not can_view(request):
         raise HTTPException(status_code=404)
     if write:
         require_admin(request)
-    try:
-        sheets.get_leadsheet(sheet_id)
+    if _sheet_of({"id": sheet_id, "source": "archive"}) or _sheet_of({"id": sheet_id, "source": "local"}):
         return
-    except KeyError:
-        pass
+    # A repertoire song without a lead sheet keeps its own.
     try:
-        user_store.get_doc(ADMIN_USER, "sheets", sheet_id)
+        user_store.get_doc(ADMIN_USER, "repertoire", sheet_id)
     except KeyError:
         raise HTTPException(status_code=404)
 
@@ -417,34 +561,11 @@ async def arrangements_page(request: Request):
     if not can_view(request):
         raise HTTPException(status_code=404)
 
-    # Versions live under their song: no card of their own, but a link on
-    # the song's card, below its chart.
-    drafts = _drafts()
-    versions: dict[tuple[str, str], list[dict]] = {}
-    for d in drafts:
-        b = d.get("based_on")
-        if b:
-            title = d.get("title") or "Untitled"
-            name = str(d.get("version_name") or "").strip()
-            versions.setdefault((b.get("source") or "archive", b.get("id")), []).append(
-                {"id": d["id"], "title": f"{title} ({name})" if name else title}
-            )
-
-    def entry(sheet: dict, draft: bool) -> dict:
-        return {
-            "id": sheet["id"],
-            "title": sheet.get("title") or "Untitled",
-            "artist": sheet.get("artist", ""),
-            "draft": draft,
-            "versions": versions.get(("local" if draft else "archive", sheet["id"]), []),
-        }
-
-    catalog = [entry(d, True) for d in drafts if not d.get("based_on")] + [entry(s, False) for s in _archive(request)]
     return templates.TemplateResponse(
         request,
         "arrangements.html",
         {
-            "sheets_json": _json(catalog),
+            "library_json": _json(_library(request)),
             "folders_json": _json(arrangements.list_all()),
             "max_mb": arrangements.MAX_FILE_BYTES // (1024 * 1024),
             "can_edit": is_admin(request),
@@ -459,7 +580,8 @@ def _arrangement_error(exc: Exception) -> Response:
 @app.post("/arrangements/{sheet_id}/move")
 async def arrangement_move(sheet_id: str, request: Request):
     # A draft moved into the archive (as {"to": <archive id>}) takes its
-    # arrangements along; called before the draft itself is deleted.
+    # arrangements along, and its place in the repertoire; called before the
+    # draft itself is deleted.
     require_admin(request)
     try:
         user_store.get_doc(ADMIN_USER, "sheets", sheet_id)
@@ -469,6 +591,10 @@ async def arrangement_move(sheet_id: str, request: Request):
     except (ValueError, TypeError) as exc:
         return _arrangement_error(exc)
     arrangements.move(sheet_id, target)
+    for song in user_store.list_docs(ADMIN_USER, "repertoire"):
+        if song.get("sheet") == {"id": sheet_id, "source": "local"}:
+            song["sheet"] = {"id": target, "source": "archive"}
+            user_store.save_doc(ADMIN_USER, "repertoire", song["id"], song)
     return Response(status_code=204)
 
 
@@ -570,7 +696,7 @@ async def arrangement_file_delete(sheet_id: str, file_id: str, request: Request)
     return Response(status_code=204)
 
 
-# ── The admin's own sheets and setlists ───────────────────────────────
+# ── The admin's own sheets, setlists, repertoire and lyrics ───────────
 # Everyone else keeps theirs in the browser; the admin's are kept here, so they're
 # the same on every device. static/user-store.js calls these.
 ADMIN_USER = "admin"
@@ -608,9 +734,16 @@ async def me_save(kind: str, doc_id: str, request: Request):
     require_admin(request)
     try:
         doc = await _read_json(request)
-        return user_store.save_doc(
+        stored = user_store.save_doc(
             ADMIN_USER, kind, doc_id, doc, keep_times=request.query_params.get("keep_times") == "1"
         )
+        # A song that got a lead sheet hands its own arrangements over to it.
+        # Only once the sheet is there: files under an id nobody ever saves
+        # would be lost.
+        if kind == "repertoire" and stored.get("sheet") and arrangements.has_any(doc_id):
+            if _sheet_of(stored["sheet"]):
+                arrangements.move(doc_id, stored["sheet"]["id"])
+        return stored
     except KeyError:
         raise HTTPException(status_code=404)
     except (ValueError, TypeError) as exc:
@@ -624,17 +757,17 @@ async def me_delete(kind: str, doc_id: str, request: Request):
         user_store.delete_doc(ADMIN_USER, kind, doc_id)
     except KeyError:
         raise HTTPException(status_code=404)
-    if kind == "sheets":
+    if kind in ("sheets", "repertoire"):
         arrangements.delete_sheet(doc_id)
-    else:
+    elif kind == "setlists":
         shares.revoke(doc_id)
     return Response(status_code=204)
 
 
 # ── Share links: one of the admin's setlists for anyone with the link ──
-# /gig/<token> (shares.py) shows the setlist read-only, like its gig page,
-# and opens the charts and Arrangements files of its songs -- nothing else:
-# anything outside the setlist is a 404, as is an unknown token.
+# /gig/<token> (shares.py) shows the setlist's page read-only, and opens the
+# lead sheets, Arrangements files and lyrics of its songs --
+# nothing else: anything outside the setlist is a 404, as is an unknown token.
 
 def _share_link(token: str) -> dict:
     # The path; the page adds its own origin (the proxy's, not the app's).
@@ -675,8 +808,8 @@ async def share_delete(setlist_id: str, request: Request):
 
 def _shared_gig(token: str) -> dict:
     """The shared setlist and what it may show: its songs' sheets (whole,
-    archive and the admin's drafts by id) and whose Arrangements they show
-    (a version shows its original's)."""
+    archive and the admin's drafts by id) and whose Arrangements they have
+    (a version has its original's)."""
     try:
         setlist = user_store.get_doc(ADMIN_USER, "setlists", shares.resolve(token))
     except KeyError:
@@ -726,6 +859,76 @@ async def shared_gig_page(request: Request, token: str):
             "sheets_json": _json([]),
             "sheet_json": _json(_BLANK_SHEET),
             "folders_json": _json(folders),
+            "shared_json": _json(shared),
+            "shared": {"home": gig["home"]},
+        },
+    )
+
+
+def _shared_lyrics(gig: dict) -> dict[str, dict]:
+    """The lyrics of a shared gig's songs that have any, by the sheet as the
+    setlist's rows name it: "archive:<id>" or "local:<id>"."""
+    songs = user_store.list_docs(ADMIN_USER, "repertoire")
+    all_lyrics = user_store.list_docs(ADMIN_USER, "lyrics")
+    found = {
+        f"{source}:{sheet_id}": repertoire.lyrics_of_sheet(songs, all_lyrics, sheet, source)
+        for source in ("archive", "local")
+        for sheet_id, sheet in gig[source].items()
+    }
+    return {key: doc for key, doc in found.items() if doc}
+
+
+@app.get("/gig/{token}/lyrics")
+async def shared_lyrics_pdf(token: str):
+    """The gig's lyrics as one PDF to download: its songs in order, each in
+    the key it's played in, after a page listing those without lyrics."""
+    gig = _shared_gig(token)
+    song_lyrics = _shared_lyrics(gig)
+    songs, missing = [], []
+    for row in gig["setlist"].get("rows") or []:
+        if not isinstance(row, dict) or row.get("type") != "song":
+            continue
+        source = "local" if row.get("source") == "local" else "archive"
+        sheet = gig[source].get(row.get("id"))
+        if not sheet:
+            continue  # deleted since
+        doc = song_lyrics.get(f"{source}:{row['id']}")
+        if doc:
+            songs.append(lyrics.as_played(doc, sheet.get("key"), row.get("key")))
+        else:
+            version = str(sheet.get("version_name") or "").strip()
+            missing.append(f"{sheet.get('title')} ({version})" if version else str(sheet.get("title")))
+    if not songs and not missing:
+        raise HTTPException(status_code=404)
+    pdf = await run_in_threadpool(lyrics_pdf.build, songs, missing)
+    # Named like the page's lead sheet PDFs (static/setlist-pdf.js).
+    name = re.sub(r'[\\/:*?"<>|\x00-\x1f]+', "", str(gig["setlist"].get("name") or "")).strip() or "Setlist"
+    return Response(
+        content=pdf,
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f"attachment; filename=\"lyrics.pdf\"; filename*=UTF-8''{quote(f'{name}, lyrics.pdf')}",
+            "Cache-Control": "no-store",
+        },
+    )
+
+
+@app.get("/gig/{token}/live", response_class=HTMLResponse)
+async def shared_live_page(request: Request, token: str):
+    gig = _shared_gig(token)
+    shared = {
+        "setlist": gig["setlist"],
+        "archive": gig["archive"],
+        "local": gig["local"],
+        "lyrics": _shared_lyrics(gig),
+        "base": gig["home"],
+    }
+    return templates.TemplateResponse(
+        request,
+        "setlist_live.html",
+        {
+            "library_json": _json({"archive": []}),
+            "sheet_json": _json(_BLANK_SHEET),
             "shared_json": _json(shared),
             "shared": {"home": gig["home"]},
         },

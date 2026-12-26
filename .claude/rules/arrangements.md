@@ -7,8 +7,8 @@ paths:
 
 # Arrangements (`arrangements.py`, `static/arrangements.js`)
 
-Sheet music (PDF / MuseScore) for each of the admin's sheets, archive and
-drafts, in named folders. Ported from MatRevy's Bandet → Arkiv tab, so the
+Sheet music (PDF / MuseScore) for each repertoire song and each of the
+admin's sheets, archive and drafts, in named folders. Ported from MatRevy's Bandet → Arkiv tab, so the
 two look alike on purpose. Admin writes; viewers read; a visitor gets 404.
 
 - **Storage**: `DATA_DIR/arrangements/<sheet_id>/index.json` =
@@ -20,16 +20,21 @@ two look alike on purpose. Admin writes; viewers read; a visitor gets 404.
   the raw request body with the name in `?name=`. The size is checked against
   `Content-Length` and again while streaming. PDFs open inline, MuseScore
   files (and `?download=1`) download.
-- **No card is ever created**: every sheet has one. Versions get no card of
-  their own; they are linked under their original's.
-- **Lifecycle**: deleting a sheet deletes its folder (`delete_sheet`); a
-  draft moved into the archive takes its arrangements along (`move`; a
-  folder name clash gets " (2)"). Both run from `app.py`, not the page.
-- **The page** gets the catalog and every folder as JSON; each write answers
+- **The files belong to the lead sheet**. A repertoire song without one keeps them under its own id;
+  `me_save` moves them once the song is connected to a sheet.
+- **No card is ever created**: every repertoire song has one (sorted into
+  Repertoire and Missing by whether it has files), and so has every sheet not
+  connected to a song. Versions get no card of their own. A card holds
+  only folders.
+- **Lifecycle**: deleting a sheet (or a song that has its own) deletes its
+  folder (`delete_sheet`); a draft moved into the archive takes its
+  arrangements and its place in the repertoire along (`move`; a folder name
+  clash gets " (2)"). Both run from `app.py`, not the page.
+- **The page** gets the library (`library.md`) and every folder as JSON; each write answers
   with what changed, so nothing is fetched again. Built with
   `createElement`/`textContent` only.
-- **Reused on gig pages**: `setlist_view.html` sets `window.ARRANGEMENTS`
-  without sheets and builds read-only cards with
-  `window.ArrangementCards.card(entry)` (extra fields: `uid`, `foldersOf`,
-  `charts`, `position`, `keyLabel`, and `baseUrl` on a share link). Check
-  the gig page and `/gig/<token>` after changing the cards.
+- **Reused on share links**: `/gig/<token>` (`setlist_view.html`) sets
+  `window.ARRANGEMENTS` and builds read-only cards with
+  `window.ArrangementCards.card(entry)` (extra: `uid`, `keyLabel`, and
+  `baseUrl` for the files), without `library.js`. Check it after changing
+  the cards. The admin's own setlist pages don't show arrangements.

@@ -4,14 +4,15 @@ paths:
   - "user_store.py"
 ---
 
-# The user's own sheets and setlists (`static/user-store.js`, `user_store.py`)
+# The user's own things (`static/user-store.js`, `user_store.py`)
 
 `window.leadsheetStore`: one interface, two backends, every method returns a
 Promise, so pages don't care which they get.
 
 - **Browser backend** (everyone but the admin): localStorage, one entry per
-  record (`leadsheets:draft:<id>`, `leadsheets:setlist:<id>`) plus an index
-  per kind (`leadsheets:drafts`, `leadsheets:setlists`). The sheet keys are
+  record (`leadsheets:draft:<id>`, `leadsheets:setlist:<id>`,
+  `leadsheets:song:<id>`, `leadsheets:lyric:<id>`) plus an index per kind
+  (`leadsheets:drafts`, `leadsheets:setlists`, ...). The sheet keys are
   the old draft keys on purpose: **never rename a localStorage key**, or
   visitors lose their sheets (there's no other copy). Schema changes go
   through `migrate()` and `leadsheets:store-version`.
@@ -21,8 +22,11 @@ Promise, so pages don't care which they get.
   after logging in uploads what the browser held, once
   (`leadsheets:uploaded-to-server`).
 - Kinds are `sheets` (drafts and Customize versions: `based_on {id, title,
-  source: 'archive'|'local'}`, `version_name`) and `setlists`
-  (`{name, date, rows}`; see `setlists.md`).
+  source: 'archive'|'local'}`, `version_name`), `setlists`
+  (`{name, date, notes, rows}`; see `setlists.md`), `repertoire` (`library.md`) and
+  `lyrics` (`lyrics.md`). `user_store.CLEANERS` checks the last two.
+- `save()` dispatches `leadsheets:saved` on `document` with `{kind, id}`.
+  `saveQuietly()` keeps a record's timestamps, for changes that aren't edits.
 - Records have a random id (`newId`) and `updated_at`/`created_at`, stamped
   by the store. Import merges by id, the newer `updated_at` winning
   (`mergeInto`); `?keep_times=1` keeps a record's own times when copying.
@@ -31,7 +35,7 @@ Promise, so pages don't care which they get.
   gone into a sheet of its own (drops `based_on`). Always pass the whole
   archive the user can see: a partial list would cut real versions loose.
   For a visitor that list is empty on purpose.
-- Deleting a sheet on the server also deletes its arrangements; deleting a
-  setlist also revokes its share link (`me_delete` in `app.py`).
+- Deleting a sheet or a song on the server also deletes its arrangements;
+  deleting a setlist also revokes its share link (`me_delete` in `app.py`).
 - Storage can be blocked or full: reads fall back to nothing, writes reject,
   and the editor shows "Couldn't save in this browser".
