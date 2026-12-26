@@ -125,9 +125,10 @@ later means a folder per user and the same merge to upload their browsers.
 
 ### Embedding the editor
 
-Another site can run the editor with its own storage (matematikrevy.dk's
-band page does: it copies these files unchanged with its
-`scripts/sync-leadsheets.sh`, so keep this contract stable):
+Another site can run the editor with its own storage. matematikrevy.dk's band
+page does, and the James Band intern app shows its lead sheets with it. Both
+copy these files unchanged with their own `scripts/sync-leadsheets.sh`, so
+keep this contract stable:
 
 - Files: `static/leadsheet-editor.js`, `static/style.css` and
   `static/fonts/` (the stylesheet finds the fonts at `fonts/` next to
@@ -136,8 +137,23 @@ band page does: it copies these files unchanged with its
 - Before the script loads, set the globals `initialSheet` (the sheet),
   `leadsheetId` and `window.LEADSHEET_CONFIG`, with
   `storage: 'host'`, `save: async (model) => ({ ok, message })`,
-  `canEdit`, `canCopy: false`, `canDelete: false` and
-  `fontBase` (the fonts' URL, ending in `/`).
+  `canEdit`, `canCopy: false`, `canDelete: false`,
+  `fontBase` (the fonts' URL, ending in `/`) and `fontType` (`'otf'`, or
+  `'woff2'` for a site that has the fonts as that).
+- A site with its own look can leave out `style.css` and take just the part
+  of it between the `>>> drawing` and `<<< drawing` marks: the styles of
+  what's on a sheet (the James Band app does). It then loads the fonts and
+  styles the page around the sheet itself.
+- With `window.LEADSHEET_BUNDLE_PAGE = true` the markup stays off screen and
+  the script draws sheets for the page instead of opening one:
+  - `buildLeadSheetBundle(plan, onProgress)` makes a PDF `File` of
+    `plan.pages` (`{ sheet, semitones, flats }`, and optionally `singer`,
+    written top left, and `set`, which puts a "Set 1" page before each set).
+    Before them come `plan.front` (canvases the site has drawn itself, as
+    whole pages) and a setlist page when there are `plan.sets`
+    (`{ title, key }` per song) with `plan.subtitle`. `plan.filename` names
+    the file.
+  - `renderLeadSheetMarkup(page)` gives one of those pages as SVG markup.
 - `?mode=edit` opens Edit mode (when `canEdit`), `?key=E` opens it
   transposed.
 

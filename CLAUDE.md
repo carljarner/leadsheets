@@ -28,12 +28,13 @@ Carl's repos (web-1, deploys, the repos that depend on this one) is in
     Band's `intern/leadsheets_remote.py`. Don't change its shape.
   - **The editor files** (`static/leadsheet-editor.js`, `static/style.css`,
     `static/fonts/`, `templates/_leadsheet_editor_body.html`) are copied
-    unchanged into MatRevy by its `scripts/sync-leadsheets.sh`. README →
+    unchanged into MatRevy and James Band, each by its own
+    `scripts/sync-leadsheets.sh`. README →
     "Embedding the editor" is the contract. Keep the editor host-agnostic:
     fonts via `config.fontBase`, saves via `config.storage`, nothing in
     `_leadsheet_editor_body.html` but plain HTML and Jinja `{# #}` comments.
-    After a change there, MatRevy needs the sync script run (a separate
-    commit in MatRevy).
+    After a change there, both need their sync script run (a separate
+    commit in each).
 - **Ids are slugs (`sheets.ID_RE`), and that regex is the only path guard**
   for `leadsheets/`, `users/` and `arrangements/` on disk. Never relax it.
   Archive ids match James Band's, so never rename an existing sheet's id.

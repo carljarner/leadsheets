@@ -815,6 +815,10 @@ button.danger:hover { background: var(--accent); color: #12130f; }
   .page-column { flex: 0 0 auto; width: 100%; max-width: 100%; order: -1; }
 }
 
+/* >>> drawing: from here to the matching end mark is all a drawn sheet
+   needs. James Band's scripts/sync-leadsheets.sh copies just this part, so
+   keep the marks, and only rules for what's on the sheet between them,
+   without the site's own colours. */
 /* SVG page + element styling. The page always renders as light "paper"
    regardless of the app's dark theme, since it doubles as the print output.
    Lettering uses MuseJazzText (the same face MuseScore's "Jazz" chord-symbol
@@ -941,6 +945,18 @@ button.danger:hover { background: var(--accent); color: #12130f; }
 .el-move-handle { fill: #fff; stroke: #1a1815; stroke-width: 1.5; cursor: move; opacity: 0; }
 .el-group:hover .el-move-handle { opacity: 0.85; }
 .el-move-handle:hover { opacity: 1; }
+
+@media print {
+  .el-resize-handle, .el-move-handle,
+  .el-arrow-handle, .el-arrow-bow-handle, .el-selection, .el-slot-active, .el-marquee { display: none; }
+  .el-chord-slot, .el-chord-slot.empty { fill: none; stroke: none; }
+  /* The on-screen page/title-box tones are a warm off-white "paper" look;
+     on paper that would just waste toner on a tinted fill, so print pure
+     white for both instead. */
+  .page-bg, .el-title-box-fill { fill: #fff; }
+  .page-bg { stroke: none; }
+}
+/* <<< drawing */
 
 /* ---------- Note staff editor (modal) ---------- */
 .staff-editor__box {
@@ -1125,14 +1141,7 @@ body.lead-viewer .tr-acc .eb-btn { width: 40px; padding: 0; font-size: 1.1rem; }
     page-break-after: avoid;
   }
   #sheet-svg { width: 100%; height: 100%; aspect-ratio: auto; }
-  .el-resize-handle, .el-move-handle,
-  .el-arrow-handle, .el-arrow-bow-handle, .el-selection, .el-slot-active, .el-marquee { display: none; }
-  .el-chord-slot, .el-chord-slot.empty { fill: none; stroke: none; }
-  /* The on-screen page/title-box tones are a warm off-white "paper" look;
-     on paper that would just waste toner on a tinted fill, so print pure
-     white for both instead. */
-  .page-bg, .el-title-box-fill { fill: #fff; }
-  .page-bg { stroke: none; }
+  /* (What's on the sheet itself has its print rules with the drawing's.) */
   @page { size: A4 portrait; margin: 0; }
 }
 

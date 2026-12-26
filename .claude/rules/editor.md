@@ -15,13 +15,17 @@ One IIFE (~6000 lines) that draws a sheet as SVG and edits it. Used by
 viewer, a share link's chart),
 `draft.html` (the user's own sheets, `/draft#<id>`), off screen by the
 setlist pages for PDFs, and **copied unchanged into MatRevy**
-(`vendor/leadsheets/`). README → "Embedding the editor" is that contract.
+(`vendor/leadsheets/`) **and James Band** (`intern/static/vendor/leadsheets/`,
+read-only sheets, live mode and gig PDFs), each with its own
+`scripts/sync-leadsheets.sh`. README → "Embedding the editor" is that contract.
+James Band takes only the part of `style.css` between the `>>> drawing` marks:
+what's on a sheet is styled there and nowhere else.
 
 - **Config** comes from `window.LEADSHEET_CONFIG`, merged over defaults at
   the top: `canEdit`, `canCopy` (Customize), `canReplace` (the
   admin's Replace original), `canDelete`, `storage`, `saveUrl`, `createUrl`
   (a new archive sheet: answers its first save with its id), `deleteUrl`,
-  `afterDeleteUrl`, `fontBase`, `arrangementFiles` (for the delete
+  `afterDeleteUrl`, `fontBase`, `fontType`, `arrangementFiles` (for the delete
   question). The sheet itself is `initialSheet`, its id `leadsheetId`.
 - **`storage`**: `'server'` POSTs the model to `saveUrl` (archive),
   `'local'` saves through `window.leadsheetStore` (user-store.js: browser,
@@ -39,7 +43,7 @@ setlist pages for PDFs, and **copied unchanged into MatRevy**
   `rhythmbar`, `notestaff`. Coordinates are page units on a fixed A4 page
   (`PAGE_W` 794 × `PAGE_H` 1123 at 96 dpi). Stored sheets depend on
   `PAGE_W`, `PAGE_MARGIN`, `BAR_UNIT` and `PAGE_TOP_PAD`: changing them moves
-  every saved sheet (and James Band's copy draws them too).
+  every saved sheet, in all three sites.
 - **Rendering is immediate-mode**: every change re-renders the whole SVG from
   `model`. No retained DOM state to keep in sync; UI-only state
   (`selectedIds`, `activeSlot`, `marquee`, `transposeState`) is never saved.
@@ -54,8 +58,8 @@ setlist pages for PDFs, and **copied unchanged into MatRevy**
   bar, `-4` a rest of 4 bars drawn in one bar. A trailing `-` joins the bar
   with the next: `r-` `r` is one repeat sign across both, `--` `-` one long
   rest (`joinedBars`; only inside a row, and only when the bar holds nothing
-  else). Stored as typed, so a new shorthand shows as plain text wherever the
-  drawing code is an older copy (James Band, MatRevy).
+  else). Stored as typed, so a new shorthand shows as plain text on
+  James Band and MatRevy until their copy of the editor is synced.
 - **Modes**: Practice (default; transpose, links, print, PDF) and Edit
   (`?mode=edit`, only with `canEdit`). Screens under 1200 px are always
   Practice; under 700 px get the phone layout.
@@ -75,11 +79,14 @@ setlist pages for PDFs, and **copied unchanged into MatRevy**
   at first: section boxes are measured from their text. Don't ask
   `document.fonts.check()`: Safari answers yes while they're still loading.
 - **Bundle mode**: with `window.LEADSHEET_BUNDLE_PAGE` set (the setlist
-  pages' `_setlist_pdf.html`, MatRevy's hidden iframe) the script only
+  pages' `_setlist_pdf.html`, MatRevy's hidden iframe, James Band's gig PDF
+  and live mode) the script only
   exposes `window.buildLeadSheetBundle(plan, onProgress)` →
   `{pages:[{sheet, semitones, flats}], sets, subtitle, filename}` → a PDF
   `File`. Pages that carry a `set` number get a "Set 1", "Set 2" page before
-  each set. MatRevy calls it too, so keep the signature. Live mode uses
+  each set. For James Band there's also `front` (canvases, put first) and a
+  page's `singer` (top left). The others call it too, so keep the signature.
+  Live mode uses
   `window.renderLeadSheetMarkup(page)` → one page as SVG markup, on the
   off-white paper of the screen; the PDFs are on white (`whitePaper`).
 - **Messages**: `showMessage(text, detail)` is the confirm dialog with only

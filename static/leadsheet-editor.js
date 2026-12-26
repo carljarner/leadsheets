@@ -13,12 +13,13 @@
   // Another site can host the editor (README: "Embedding the editor"):
   // storage 'host' hands every save to its config.save(model), which
   // resolves to {ok, message?}; canDelete: false drops the Delete button;
-  // fontBase is where the MuseJazz fonts are served from, for the PDFs.
+  // fontBase is where the MuseJazz fonts are served from, for the PDFs, and
+  // fontType ('otf' or 'woff2') which files are there.
   const config = Object.assign(
     {
       canEdit: false, canCopy: false, canDelete: true, storage: 'server',
       saveUrl: '', createUrl: '', deleteUrl: '', afterDeleteUrl: '/sheets',
-      fontBase: '/static/fonts/',
+      fontBase: '/static/fonts/', fontType: 'otf',
     },
     window.LEADSHEET_CONFIG || {},
   );
@@ -666,6 +667,9 @@
   let sheetPdf = null;
   let activeSlot = null;
   let marquee = null;
+  // Who sings the page that's drawn, in the top left corner. Only for a page
+  // of a bundle that says so (see showBundlePage): it's not the sheet's own.
+  let bundleSinger = '';
 
   // Size ranges, shared by the on-page resize zones and the edit box so the
   // two can't drift apart.
@@ -3342,6 +3346,10 @@
       svg.appendChild(svgText(`Key: ${keyStr}`, PAGE_W - PAGE_MARGIN, PAGE_MARGIN, { cls: 'page-key-text', anchor: 'end', size: 15 }));
     }
 
+    if (bundleSinger) {
+      svg.appendChild(svgText(`Singer: ${bundleSinger}`, PAGE_MARGIN, PAGE_MARGIN, { cls: 'page-key-text', anchor: 'start', size: 15 }));
+    }
+
     model.elements.forEach(el => renderElement(svg, el));
     drawSelectionOverlay(svg);
     syncEditBox();
@@ -5733,11 +5741,11 @@
   async function loadShareFontCss() {
     if (shareFontCss) return shareFontCss;
     const faces = await Promise.all(['MuseJazzText', 'MuseJazz'].map(async name => {
-      const buf = await (await fetch(`${config.fontBase}${name}.otf`)).arrayBuffer();
+      const buf = await (await fetch(`${config.fontBase}${name}.${config.fontType}`)).arrayBuffer();
       let bin = '';
       const bytes = new Uint8Array(buf);
       for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
-      return `@font-face{font-family:'${name}';src:url(data:font/otf;base64,${btoa(bin)}) format('opentype');}`;
+      return `@font-face{font-family:'${name}';src:url(data:font/${config.fontType};base64,${btoa(bin)}) format('${config.fontType === 'otf' ? 'opentype' : config.fontType}');}`;
     }));
     return (shareFontCss = faces.join(''));
   }
@@ -5804,15 +5812,19 @@
         await new Promise(r => setTimeout(r, 150));
         draw();
       }
-      const blob = await new Promise(r => canvas.toBlob(r, 'image/jpeg', 0.92));
-      const { width: w, height: h } = canvas;
-      // Safari allows a page only so much canvas memory, and is slow to take
-      // back what isn't used any more. An empty canvas gives it back at once.
-      canvas.width = canvas.height = 0;
-      return { bytes: new Uint8Array(await blob.arrayBuffer()), w, h };
+      return await canvasJpegBytes(canvas);
     } finally {
       URL.revokeObjectURL(url);
     }
+  }
+
+  async function canvasJpegBytes(canvas) {
+    const blob = await new Promise(r => canvas.toBlob(r, 'image/jpeg', 0.92));
+    const { width: w, height: h } = canvas;
+    // Safari allows a page only so much canvas memory, and is slow to take
+    // back what isn't used any more. An empty canvas gives it back at once.
+    canvas.width = canvas.height = 0;
+    return { bytes: new Uint8Array(await blob.arrayBuffer()), w, h };
   }
 
   // The pages of a longer PDF. They're drawn one after another on the one
@@ -5825,6 +5837,7 @@
     const pages = []; // promises, in page order
     const making = new Set();
     return {
+      push: page => pages.push(page),
       // Adds the page that's on the sheet now. The sheet is free for the
       // next one when this resolves.
       async pushSheet() {
@@ -6153,7 +6166,8 @@
     svg.appendChild(svgText(`Set ${setNumber}`, PAGE_W / 2, y, { cls: 'page-title-text', anchor: 'middle', size }));
   }
 
-  // Draws one of the plan's pages: its sheet, moved to its key.
+  // Draws one of the plan's pages: its sheet, moved to its key, with its
+  // singer if it names one.
   function showBundlePage(page) {
     model = JSON.parse(JSON.stringify(page.sheet));
     model.elements = model.elements || [];
@@ -6161,12 +6175,15 @@
     activeSlot = null;
     transposeState.semitones = page.semitones;
     transposeState.flats = page.flats;
+    bundleSinger = page.singer || '';
     renderSvg();
   }
 
   async function buildLeadSheetBundle(plan, onProgress) {
     await Promise.all(['MuseJazzText', 'MuseJazz'].map(f => document.fonts.load(`20px ${f}`))).catch(() => {});
     const jpegs = jpegPages(await loadShareFontCss());
+    // Pages the host has drawn itself (a cover, a list of notes) go first.
+    for (const canvas of plan.front || []) jpegs.push(await canvasJpegBytes(canvas));
     if (plan.sets && plan.sets.length) {
       let first = 0;
       for (const count of setlistPageCounts(plan.sets.length)) {

@@ -68,7 +68,6 @@ change touches gig pages. Probe the API with
   test Edit mode.
 - PDFs and the setlist bundle render through an off-screen sheet page and
   wait for the MuseJazz fonts; give them a few seconds before asserting.
-- After a change to the editor files, MatRevy's copy is out of date until
-  its `scripts/sync-leadsheets.sh` runs. Say so; don't run it unasked.
-- If drawing changed, note that James Band's `leadsheet-view.js` may need
-  the same change.
+- After a change to the editor files, MatRevy's and James Band's copies are
+  out of date until each one's `scripts/sync-leadsheets.sh` runs. Say so;
+  don't run them unasked.
