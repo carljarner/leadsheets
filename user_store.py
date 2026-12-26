@@ -1,4 +1,4 @@
-"""A user's own sheets (drafts and versions made with Customize), setlists,
+"""A user's own sheets (versions made with Customize; own_sheets.py), setlists,
 repertoire songs and lyrics, one JSON file each:
 DATA_DIR/users/<user>/<kind>/<id>.json.
 

@@ -16,6 +16,7 @@ from starlette.middleware.sessions import SessionMiddleware
 import arrangements
 import lyrics
 import lyrics_pdf
+import own_sheets
 import repertoire
 import shares
 import sheets
@@ -29,7 +30,7 @@ def _secrets(name: str) -> list[str]:
 
 
 ADMIN_PASSWORDS = _secrets("ADMIN_PASSWORD")
-# Optional: sees what the admin sees (the archive, the admin's drafts,
+# Optional: sees what the admin sees (the archive, the admin's versions,
 # repertoire, lyrics and Arrangements), read-only.
 VIEWER_PASSWORDS = _secrets("VIEWER_PASSWORD")
 # One token per site that reads the archive (e.g. the James Band intern app).
@@ -83,7 +84,7 @@ def is_admin(request: Request) -> bool:
 
 
 def can_view(request: Request) -> bool:
-    """The admin, or a viewer: may see the archive and the admin's drafts,
+    """The admin, or a viewer: may see the archive and the admin's versions,
     repertoire, lyrics and Arrangements. Only the admin may change them."""
     return role(request) in ("admin", "viewer")
 
@@ -193,7 +194,7 @@ def _library(request: Request) -> dict:
             songs=user_store.list_docs(ADMIN_USER, "repertoire"),
             sheets=[
                 {k: d[k] for k in ("id", "title", "artist", "key", "based_on", "version_name") if k in d}
-                for d in _drafts()
+                for d in _versions()
             ],
             lyrics=[
                 {k: v for k, v in d.items() if k != "blocks"}
@@ -325,11 +326,27 @@ async def _read_json(request: Request) -> dict:
 
 @app.post("/sheets")
 async def sheets_create(request: Request):
+    # A new sheet's first save. ?song=<id> connects it to the repertoire song
+    # it was made for, unless that got one in the meantime.
     require_admin(request)
     try:
-        return sheets.add_leadsheet(await _read_json(request))
+        sheet = sheets.add_leadsheet(await _read_json(request))
     except (ValueError, TypeError) as exc:
         return Response(content=str(exc), status_code=400)
+    song = _song(request.query_params.get("song"))
+    if song and not song.get("sheet"):
+        song["sheet"] = {"id": sheet["id"], "source": "archive"}
+        user_store.save_doc(ADMIN_USER, "repertoire", song["id"], song)
+        # The files it had without a sheet.
+        arrangements.move(song["id"], sheet["id"])
+    return sheet
+
+
+def _song(song_id: str | None) -> dict | None:
+    try:
+        return user_store.get_doc(ADMIN_USER, "repertoire", song_id)
+    except KeyError:
+        return None
 
 
 # Where a sheet page's back link goes: the Lead Sheets tab, or -- for a
@@ -341,6 +358,34 @@ def _setlist_back(request: Request) -> dict:
     setlist_id = request.query_params.get("from", "")
     href = f"/setlist/view#{setlist_id}" if sheets.ID_RE.fullmatch(setlist_id) else "/setlist"
     return {"href": href, "label": "Setlist"}
+
+
+@app.get("/sheets/new", response_class=HTMLResponse)
+async def sheet_new_page(request: Request):
+    # A new sheet of the admin's, stored by its first save; ?song=<id> makes
+    # it that repertoire song's. (Everyone else makes theirs at /draft#new.)
+    if not is_admin(request):
+        raise HTTPException(status_code=404)
+    song = _song(request.query_params.get("song")) or {}
+    sheet = {
+        "id": "",
+        "title": song.get("title") or "Title",
+        "artist": song.get("artist", "") if song else "Artist",
+        "key": song.get("key", ""),
+        "elements": [],
+    }
+    config = {
+        "canEdit": True,
+        "canCopy": True,
+        "storage": "server",
+        "createUrl": f"/sheets?song={quote(song['id'])}" if song else "/sheets",
+        "afterDeleteUrl": "/sheets",
+    }
+    return templates.TemplateResponse(
+        request,
+        "sheet.html",
+        {"sheet": sheet, "sheet_json": _json(sheet), "config_json": _json(config), "back": _SHEETS_BACK},
+    )
 
 
 @app.get("/sheets/{leadsheet_id}", response_class=HTMLResponse)
@@ -355,8 +400,6 @@ def _sheet_page(request: Request, leadsheet_id: str, back: dict) -> Response:
     config = {
         "canEdit": admin,
         "canCopy": admin,
-        # The Saved in box.
-        "canMove": admin,
         "storage": "server",
         "saveUrl": f"/sheets/{sheet['id']}",
         "deleteUrl": f"/sheets/{sheet['id']}/delete",
@@ -413,6 +456,8 @@ async def sheet_delete(leadsheet_id: str, request: Request):
 
 def _catalog(request: Request) -> list[dict]:
     """The archive, as the setlist pages pick from and look up songs."""
+    if can_view(request):
+        own_sheets.settle(ADMIN_USER)  # so that it has all of the admin's sheets
     return [
         {"id": s["id"], "title": s["title"], "artist": s.get("artist", ""), "key": s.get("key", "")}
         for s in _archive(request)
@@ -490,14 +535,8 @@ async def draft_page(request: Request):
 def _draft_page(request: Request, back: dict) -> Response:
     # The sheet itself lives in the browser (localStorage); the page loads it
     # from the id in the URL's #fragment.
-    # The admin may move it into the archive (a version replaces its original).
-    config = {"canEdit": True, "canMove": is_admin(request), "storage": "local", "afterDeleteUrl": "/sheets"}
-    if is_admin(request):
-        # The admin's drafts have Arrangements, deleted with them: files per draft id.
-        config["arrangementFiles"] = {
-            sheet_id: sum(len(f["files"]) for f in folders)
-            for sheet_id, folders in arrangements.list_all().items()
-        }
+    # (The admin's own are only versions: a version may replace its original.)
+    config = {"canEdit": True, "canReplace": is_admin(request), "storage": "local", "afterDeleteUrl": "/sheets"}
     # The archive comes with the library, so versions whose original was
     # deleted from it (or, for everyone but the admin, all versions of archive
     # sheets) turn into sheets of their own.
@@ -510,8 +549,8 @@ def _draft_page(request: Request, back: dict) -> Response:
 
 @app.get("/drafts/{draft_id}", response_class=HTMLResponse)
 async def shared_draft_page(request: Request, draft_id: str):
-    # One of the admin's drafts, for a viewer: Practice mode only. (The admin
-    # edits it at /draft#<id>.)
+    # One of the admin's versions, for a viewer: Practice mode only. (The
+    # admin edits it at /draft#<id>.)
     if not can_view(request):
         raise HTTPException(status_code=404)
     try:
@@ -519,7 +558,7 @@ async def shared_draft_page(request: Request, draft_id: str):
     except KeyError:
         raise HTTPException(status_code=404)
     sheet = dict(sheet, title=sheet.get("title") or "Untitled")
-    config = {"canEdit": False, "canCopy": False, "canMove": False, "storage": "server", "afterDeleteUrl": "/sheets"}
+    config = {"canEdit": False, "canCopy": False, "storage": "server", "afterDeleteUrl": "/sheets"}
     return templates.TemplateResponse(
         request,
         "sheet.html",
@@ -529,19 +568,18 @@ async def shared_draft_page(request: Request, draft_id: str):
 
 # ── Arrangements: sheet music for each of the admin's sheets ──────────
 # The admin's and viewers' (read-only), like the archive: a 404 for everyone
-# else. Every repertoire song has a card, and so has every archive sheet and
-# draft not connected to one; the files sit in named folders
-# (arrangements.py).
+# else. Every repertoire song has a card, and so has every sheet not
+# connected to one; the files sit in named folders (arrangements.py).
 
-def _drafts() -> list[dict]:
-    """The admin's drafts, by title."""
-    drafts = user_store.list_docs(ADMIN_USER, "sheets")
-    return sorted(drafts, key=lambda d: (d.get("title") or "Untitled").casefold())
+def _versions() -> list[dict]:
+    """The admin's own sheets, by title: the versions made with Customize
+    (own_sheets.py)."""
+    docs = user_store.list_docs(ADMIN_USER, "sheets")
+    return sorted(docs, key=lambda d: (d.get("title") or "Untitled").casefold())
 
 
 def _arrangement_sheet(request: Request, sheet_id: str, write: bool = False) -> None:
-    """Only the admin's sheets, archive or draft, and repertoire songs have
-    arrangements. Viewers may open and download them; only the admin may
+    """Only the admin's sheets and repertoire songs have arrangements. Viewers may open and download them; only the admin may
     change them."""
     if not can_view(request):
         raise HTTPException(status_code=404)
@@ -575,27 +613,6 @@ async def arrangements_page(request: Request):
 
 def _arrangement_error(exc: Exception) -> Response:
     return Response(content=str(exc), status_code=400)
-
-
-@app.post("/arrangements/{sheet_id}/move")
-async def arrangement_move(sheet_id: str, request: Request):
-    # A draft moved into the archive (as {"to": <archive id>}) takes its
-    # arrangements along, and its place in the repertoire; called before the
-    # draft itself is deleted.
-    require_admin(request)
-    try:
-        user_store.get_doc(ADMIN_USER, "sheets", sheet_id)
-        target = sheets.get_leadsheet(str((await _read_json(request)).get("to", "")))["id"]
-    except KeyError:
-        raise HTTPException(status_code=404)
-    except (ValueError, TypeError) as exc:
-        return _arrangement_error(exc)
-    arrangements.move(sheet_id, target)
-    for song in user_store.list_docs(ADMIN_USER, "repertoire"):
-        if song.get("sheet") == {"id": sheet_id, "source": "local"}:
-            song["sheet"] = {"id": target, "source": "archive"}
-            user_store.save_doc(ADMIN_USER, "repertoire", song["id"], song)
-    return Response(status_code=204)
 
 
 @app.post("/arrangements/{sheet_id}/folders")
@@ -696,7 +713,7 @@ async def arrangement_file_delete(sheet_id: str, file_id: str, request: Request)
     return Response(status_code=204)
 
 
-# ── The admin's own sheets, setlists, repertoire and lyrics ───────────
+# ── The admin's own versions, setlists, repertoire and lyrics ─────────
 # Everyone else keeps theirs in the browser; the admin's are kept here, so they're
 # the same on every device. static/user-store.js calls these.
 ADMIN_USER = "admin"
@@ -744,6 +761,17 @@ async def me_save(kind: str, doc_id: str, request: Request):
             if _sheet_of(stored["sheet"]):
                 arrangements.move(doc_id, stored["sheet"]["id"])
         return stored
+    except KeyError:
+        raise HTTPException(status_code=404)
+    except (ValueError, TypeError) as exc:
+        return Response(content=str(exc), status_code=400)
+
+
+@app.post("/me/sheets/{doc_id}/replace-original")
+async def version_replace_original(doc_id: str, request: Request):
+    require_admin(request)
+    try:
+        return {"id": own_sheets.replace_original(ADMIN_USER, doc_id)}
     except KeyError:
         raise HTTPException(status_code=404)
     except (ValueError, TypeError) as exc:
@@ -808,7 +836,7 @@ async def share_delete(setlist_id: str, request: Request):
 
 def _shared_gig(token: str) -> dict:
     """The shared setlist and what it may show: its songs' sheets (whole,
-    archive and the admin's drafts by id) and whose Arrangements they have
+    archive and the admin's versions by id) and whose Arrangements they have
     (a version has its original's)."""
     try:
         setlist = user_store.get_doc(ADMIN_USER, "setlists", shares.resolve(token))
@@ -942,7 +970,7 @@ async def shared_sheet_page(request: Request, token: str, sheet_id: str):
     sheet = gig["archive"].get(sheet_id) or gig["local"].get(sheet_id)
     if not sheet:
         raise HTTPException(status_code=404)
-    config = {"canEdit": False, "canCopy": False, "canMove": False, "storage": "server", "afterDeleteUrl": gig["home"]}
+    config = {"canEdit": False, "canCopy": False, "storage": "server", "afterDeleteUrl": gig["home"]}
     name = str(gig["setlist"].get("name") or "").strip() or "Setlist"
     return templates.TemplateResponse(
         request,

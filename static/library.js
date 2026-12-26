@@ -245,7 +245,10 @@
       allHave: 'Every repertoire song has a lead sheet.',
       unlinked: 'Lead sheets not connected to a song.' + (readOnly ? '' : ' Add their songs under Repertoire.'),
       write: 'Make its lead sheet',
-      newHref: song => `/draft?mode=edit&song=${encodeURIComponent(song.id)}#new`,
+      // The admin's sheets are on the server from the first save.
+      newHref: song => (store.onServer
+        ? `/sheets/new?mode=edit&song=${encodeURIComponent(song.id)}`
+        : `/draft?mode=edit&song=${encodeURIComponent(song.id)}#new`),
       href: sheetHref,
     },
     lyrics: {
@@ -266,14 +269,13 @@
   }
 
   // A card linking to `href`, or a plain one without.
-  function card(title, artist, href, { tag = '', search = '' } = {}) {
+  function card(title, artist, href, { search = '' } = {}) {
     const li = mk('li', 'setlist-card leadsheet-card library-card');
     li.dataset.search = [title, artist, search].filter(Boolean).join(' ').toLowerCase();
     const link = mk(href ? 'a' : 'div', 'leadsheet-card__link');
     if (href) link.href = href;
     const head = mk('div', 'setlist-card__header');
     head.appendChild(mk('span', '', title));
-    if (tag) head.appendChild(mk('span', 'library-card__tag', tag));
     link.appendChild(head);
     if (artist) link.appendChild(mk('div', 'leadsheet-card__artist', artist));
     li.appendChild(link);
@@ -283,10 +285,7 @@
   // The card of a song's sheet or lyrics (`song` null for one of no song).
   function docCard(kind, song, doc) {
     const { title, artist } = song || doc;
-    // The admin's own sheets sit among the archive's; other sites (the API)
-    // only see the archive.
-    const draft = kind === 'sheet' && doc.source === 'local' && (page.archive || []).length;
-    return card(title, artist, TEXT[kind].href(doc), { tag: draft ? 'Draft' : '', search: doc.title });
+    return card(title, artist, TEXT[kind].href(doc), { search: doc.title });
   }
 
   // A song without one: a dashed card that opens a new, unsaved one for it.

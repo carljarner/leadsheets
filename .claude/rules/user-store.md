@@ -21,7 +21,8 @@ Promise, so pages don't care which they get.
   `user_store.py` → `DATA_DIR/users/admin/<kind>/<id>.json`. The first visit
   after logging in uploads what the browser held, once
   (`leadsheets:uploaded-to-server`).
-- Kinds are `sheets` (drafts and Customize versions: `based_on {id, title,
+- Kinds are `sheets` (own sheets, of the admin's only Customize versions, see
+  `server.md`; a version has `based_on {id, title,
   source: 'archive'|'local'}`, `version_name`), `setlists`
   (`{name, date, notes, rows}`; see `setlists.md`), `repertoire` (`library.md`) and
   `lyrics` (`lyrics.md`). `user_store.CLEANERS` checks the last two.

@@ -1,5 +1,7 @@
 /* The user's own things:
- *   sheets   -- drafts, and versions made with Customize
+ *   sheets   -- their lead sheets, and versions made with Customize. Of the
+ *               admin's only the versions are here; the rest are in the
+ *               archive (own_sheets.py)
  *               (those carry `based_on: { id, title, source }`, source being
  *               'archive' -- the default -- or 'local' for one of these sheets,
  *               and `version_name`, shown after the title: "Song (MatRevy 26)")

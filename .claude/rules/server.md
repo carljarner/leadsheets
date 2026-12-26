@@ -2,6 +2,7 @@
 paths:
   - "app.py"
   - "sheets.py"
+  - "own_sheets.py"
   - "data_store.py"
   - "chords.py"
   - "templates/base.html"
@@ -15,7 +16,7 @@ paths:
 
 - **Roles**: `role(request)` reads `request.session["role"]` (`admin` /
   `viewer` / none). Guards: `can_view` (admin or viewer: the archive, the
-  admin's drafts, Arrangements), `is_admin`, `require_admin` (403 for
+  admin's versions, Arrangements), `is_admin`, `require_admin` (403 for
   writes). `_archive_sheet()` and `_arrangement_sheet()` return **404** to
   anyone who may not view, so the archive's contents can't be probed.
 - Passwords and API tokens are compared with `secrets.compare_digest`
@@ -31,6 +32,14 @@ paths:
   elements` and the http(s) practice links (`LINK_FIELDS`); title required,
   text fields cut to 200 chars. Request bodies are capped at 1 MB
   (`MAX_BODY`).
+- **All the admin's sheets are in the archive** (Carl's decision: no drafts
+  any more), so James Band can import any of them. A new one is made at
+  `/sheets/new?song=<id>` and stored by its first save (`POST /sheets?song=`),
+  which also connects it to the song. Only versions (`based_on`) stay in
+  `users/admin/sheets`. `own_sheets.settle()`, called by `_catalog()`, moves
+  any other sheet that turns up there (an upload from a browser, a version
+  whose original was deleted) and repoints its song, setlists, versions and
+  arrangements. The addresses `/draft` and `/drafts/{id}` kept their names.
 - **Responses**: pages render templates; writes answer JSON, 204, or a 4xx
   with a short plain-text message the page shows as is (so write it for a
   person). Data reads send `Cache-Control: no-store`.

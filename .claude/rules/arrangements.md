@@ -8,7 +8,7 @@ paths:
 # Arrangements (`arrangements.py`, `static/arrangements.js`)
 
 Sheet music (PDF / MuseScore) for each repertoire song and each of the
-admin's sheets, archive and drafts, in named folders. Ported from MatRevy's Bandet → Arkiv tab, so the
+admin's sheets, in named folders. Ported from MatRevy's Bandet → Arkiv tab, so the
 two look alike on purpose. Admin writes; viewers read; a visitor gets 404.
 
 - **Storage**: `DATA_DIR/arrangements/<sheet_id>/index.json` =
@@ -27,7 +27,7 @@ two look alike on purpose. Admin writes; viewers read; a visitor gets 404.
   connected to a song. Versions get no card of their own. A card holds
   only folders.
 - **Lifecycle**: deleting a sheet (or a song that has its own) deletes its
-  folder (`delete_sheet`); a draft moved into the archive takes its
+  folder (`delete_sheet`); a sheet moved into the archive takes its
   arrangements and its place in the repertoire along (`move`; a folder name
   clash gets " (2)"). Both run from `app.py`, not the page.
 - **The page** gets the library (`library.md`) and every folder as JSON; each write answers

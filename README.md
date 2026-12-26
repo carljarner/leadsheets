@@ -10,7 +10,7 @@ How the code works (internals, contracts, landmines) is in `CLAUDE.md` and
 
 A **viewer** logs in there too, with the viewer password, and sees what the
 admin sees, read-only: the repertoire, the lyrics, the archive and the
-admin's drafts in Practice mode (no Customize, drafts at `/drafts/{id}`) and
+admin's versions in Practice mode (no Customize, versions at `/drafts/{id}`) and
 the Arrangements tab, where files can be opened and downloaded. Lead Sheets
 ends with the viewer's own sheets (in their browser, as for any visitor).
 Every write is the admin's alone.
@@ -64,14 +64,11 @@ which is only there when there are any.
   way. Open one to transpose it, follow its links and print
   it or save it as a PDF. **Customize** makes your own version of a sheet to
   change as you like. If the original is deleted, its versions become
-  sheets of their own. The admin also sees the archive here. To
-  everyone else, `/sheets/{id}` and `/sheets/{id}/json` return 404.
+  sheets of their own. To anyone but the admin and viewers, `/sheets/{id}` and `/sheets/{id}/json` return 404.
 - **Arrangements** (`/arrangements`, admin; read-only for a viewer): sheet
   music for each repertoire song, and for the admin's sheets that belong to
   none. A card holds named, collapsible folders (e.g. "MatRevy 26 - 0.5 op") of PDF and MuseScore
-  files, up to 15 MB each. A draft's arrangements follow it into the
-  archive (a version's are added to its original's), and deleting a sheet
-  deletes its arrangements.
+  files, up to 15 MB each. Deleting a sheet deletes its arrangements.
 - **Repertoire** (`/repertoire`): your songs with title, artist and key, and
   an icon for each thing a song has: lyrics (a paper), a lead sheet (a note)
   and arrangements (a clef). The icon opens it. Saves by itself.
@@ -79,14 +76,14 @@ which is only there when there are any.
   the table adds a row to type them in, and **Add from lead sheets** adds the
   songs of sheets you already have.
   Everything else hangs on the repertoire, so removing a song (**×**) also
-  deletes its lead sheet (from the archive too) with your versions of it, its
+  deletes its lead sheet with your versions of it, its
   lyrics and its arrangements. It asks twice first.
 - **Making lead sheets** (from a song under **Missing**; the old `/new`
   redirects to Repertoire):
-  - **Admin** can switch any archive sheet into Edit mode to save or
-    delete it. New sheets start as drafts; the **Saved in** box (Archive /
-    Draft) at the top of Edit mode moves a draft into the archive, one way
-    only. A version of an archive sheet replaces its original there.
+  - **Admin**: all sheets are in one place, the archive, from their first
+    save, so other sites (the API) see them too. Edit mode saves or deletes
+    them. **Replace original**, on a version made with Customize, puts it in
+    the original's place.
   - **Everyone else** gets the full editor, but their sheets are saved only
     in their own browser. The server refuses every write to the archive
     with a 403.
@@ -98,7 +95,7 @@ which is only there when there are any.
 
 ### Your own things
 
-Everyone's own sheets (drafts and versions made with Customize), setlists,
+Everyone's own sheets (for the admin only versions made with Customize), setlists,
 repertoire and lyrics go through `static/user-store.js`, which has two backends with the same
 methods:
 
@@ -129,7 +126,7 @@ band page does: it copies these files unchanged with its
 - Before the script loads, set the globals `initialSheet` (the sheet),
   `leadsheetId` and `window.LEADSHEET_CONFIG`, with
   `storage: 'host'`, `save: async (model) => ({ ok, message })`,
-  `canEdit`, `canCopy: false`, `canMove: false`, `canDelete: false` and
+  `canEdit`, `canCopy: false`, `canDelete: false` and
   `fontBase` (the fonts' URL, ending in `/`).
 - `?mode=edit` opens Edit mode (when `canEdit`), `?key=E` opens it
   transposed.

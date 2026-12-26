@@ -1,10 +1,10 @@
 """Arrangements: sheet music (PDF / MuseScore) kept with each of the
-admin's sheets (archive and drafts), in named folders, so one song can hold
+admin's sheets, in named folders, so one song can hold
 several versions ("MatRevy 26 - 0.5 op", "Big band", ...). The admin's
 alone, like the archive.
 
 There is no card to create: every sheet has one. Its files go when the
-sheet is deleted, and follow a draft into the archive (move). A repertoire
+sheet is deleted, and follow a sheet that gets a new id (move). A repertoire
 song without a lead sheet has its files under its own id until it gets one;
 then they move to the sheet (app.py, me_save). Per sheet (or such a song):
 
@@ -193,9 +193,9 @@ def delete_file(sheet_id: str, file_id: str) -> None:
 
 
 def move(from_id: str, to_id: str) -> None:
-    """A draft's arrangements, when it moves into the archive as `to_id`
-    (or a repertoire song's, when it gets the lead sheet `to_id`).
-    A version replacing its original adds its folders to the original's;
+    """The arrangements of a sheet that moves into the archive as `to_id`
+    (own_sheets.py), or of a repertoire song that gets the lead sheet
+    `to_id`. They're added to what `to_id` has;
     a folder whose name is taken there gets " (2)", " (3)", ..."""
     with _lock:
         source = _read(from_id)

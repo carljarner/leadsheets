@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Draft{% endblock %}
+{% block title %}Lead sheet{% endblock %}
 {% block container_class %}container--full{% endblock %}
 {% block content %}
 <p class="no-print">
@@ -38,6 +38,11 @@
   let leadsheetId = '';
   (async function () {
     const store = window.leadsheetStore;
+    // The admin's new sheets are made at /sheets/new; an old link may lead here.
+    if (store.onServer && location.hash === '#new') {
+      location.replace(`/sheets/new${location.search}`);
+      return;
+    }
     await store.forgetLostOriginals(window.LIBRARY.archive.map(s => s.id));
     const hashId = decodeURIComponent(location.hash.slice(1));
     const isNew = hashId === 'new';
@@ -57,8 +62,8 @@
       return;
     }
     leadsheetId = initialSheet.id;
-    // Name the tab -- and so a printed PDF -- after the song, as an archive
-    // sheet's page is ("Song · leadsheets.dk"), following the title as it's edited.
+    // Name the tab -- and so a printed PDF -- after the song, as
+    // sheet.html is ("Song · leadsheets.dk"), following the title as it's edited.
     const titleField = document.getElementById('sheet-title');
     const nameTab = () => {
       document.title = `${(titleField.value || initialSheet.title || 'Untitled').trim() || 'Untitled'} · leadsheets.dk`;

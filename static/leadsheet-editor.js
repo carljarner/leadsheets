@@ -7,8 +7,9 @@
 (function () {
   // Set by the page (sheet.html / draft.html): whether this viewer may edit,
   // where Save and Delete go -- the archive, or the user's own sheets
-  // (static/user-store.js) -- and whether an archive sheet
-  // offers "Make my version".
+  // (static/user-store.js) -- and whether an archive sheet offers Customize.
+  // A new archive sheet has a createUrl instead, which answers its first save
+  // with its id.
   // Another site can host the editor (README: "Embedding the editor"):
   // storage 'host' hands every save to its config.save(model), which
   // resolves to {ok, message?}; canDelete: false drops the Delete button;
@@ -16,7 +17,7 @@
   const config = Object.assign(
     {
       canEdit: false, canCopy: false, canDelete: true, storage: 'server',
-      saveUrl: '', deleteUrl: '', afterDeleteUrl: '/sheets', fontBase: '/static/fonts/',
+      saveUrl: '', createUrl: '', deleteUrl: '', afterDeleteUrl: '/sheets', fontBase: '/static/fonts/',
     },
     window.LEADSHEET_CONFIG || {},
   );
@@ -5356,7 +5357,11 @@
   });
   document.getElementById('sheet-key').appendChild(sheetKeyButton.btn);
 
+  // True while a new sheet's first save is on its way: another one would
+  // make a second sheet.
+  let creating = false;
   document.getElementById('save-btn').addEventListener('click', async () => {
+    if (creating) return;
     const status = document.getElementById('save-status');
     status.textContent = 'Saving…';
     status.classList.remove('save-status--error');
@@ -5381,7 +5386,8 @@
         updateSaveStatus();
         return;
       }
-      const resp = await fetch(config.saveUrl, {
+      creating = !config.saveUrl;
+      const resp = await fetch(config.saveUrl || config.createUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(model),
@@ -5391,6 +5397,14 @@
         status.classList.add('save-status--error');
         return;
       }
+      if (!config.saveUrl) {
+        // A new sheet is now one of its own, at its own address.
+        leadsheetId = (await resp.json()).id;
+        config.saveUrl = `/sheets/${encodeURIComponent(leadsheetId)}`;
+        config.deleteUrl = `${config.saveUrl}/delete`;
+        history.replaceState(null, '', `${config.saveUrl}${mode === 'edit' ? '?mode=edit' : ''}`);
+        renderVersions();
+      }
       dirty = false;
       updateSaveStatus();
     } catch (err) {
@@ -5398,6 +5412,8 @@
         ? 'Couldn’t save in this browser (storage full or blocked).'
         : 'Failed to save.';
       status.classList.add('save-status--error');
+    } finally {
+      creating = false;
     }
   });
 
@@ -5474,7 +5490,7 @@
       });
     }
     // A new sheet that hasn't been saved yet can't be an original.
-    const saved = !isLocal || sheets.some(s => s.id === leadsheetId);
+    const saved = isLocal ? sheets.some(s => s.id === leadsheetId) : !!leadsheetId;
     document.getElementById('my-versions-label').hidden = !versions.length;
     document.getElementById('make-version-btn').hidden = !saved;
     document.getElementById('my-versions').hidden = !versions.length && !saved;
@@ -5502,6 +5518,28 @@
         return;
       }
       location.href = `/draft#${encodeURIComponent(id)}`;
+    });
+  }
+  // The admin can put a version (as it is on screen, saved or not) in its
+  // original's place. The server then points its setlists at the original.
+  if (config.canReplace && isLocal && model.based_on && model.based_on.source !== 'local') {
+    const replaceBtn = document.getElementById('replace-original-btn');
+    replaceBtn.hidden = false;
+    replaceBtn.addEventListener('click', async () => {
+      const ok = await askConfirm(`Replace "${model.based_on.title || 'the original'}" with this version?`, 'Replace', {
+        detail: 'This overwrites the original and cannot be undone.',
+        danger: true,
+      });
+      if (!ok) return;
+      try {
+        await store.save('sheets', leadsheetId, model);
+        const resp = await fetch(`/me/sheets/${encodeURIComponent(leadsheetId)}/replace-original`, { method: 'POST' });
+        if (!resp.ok) throw new Error((await resp.text()) || resp.status);
+        dirty = false;
+        location.href = `/sheets/${encodeURIComponent((await resp.json()).id)}`;
+      } catch (err) {
+        alert(`Couldn’t replace the original: ${err.message}`);
+      }
     });
   }
   // Coming Back from another version can restore this page from the
@@ -5864,10 +5902,8 @@
 
   if (!config.canDelete) document.getElementById('delete-btn').remove();
   else document.getElementById('delete-btn').addEventListener('click', async () => {
-    // The admin's sheets' Arrangements go with them: a count for an archive
-    // sheet, counts by id for the admin's drafts.
-    const files = (typeof config.arrangementFiles === 'object'
-      ? (config.arrangementFiles || {})[leadsheetId] : config.arrangementFiles) || 0;
+    // An archive sheet's Arrangements go with it.
+    const files = config.arrangementFiles || 0;
     const detail = files ? `Its ${files} arrangement file${files === 1 ? '' : 's'} will be deleted too.` : '';
     if (!await askConfirm(`Delete "${shownTitle(model).trim()}"?`, 'Delete', { detail, danger: true })) return;
     if (config.storage === 'local') {
@@ -5876,89 +5912,15 @@
       location.href = config.afterDeleteUrl;
       return;
     }
+    if (!config.deleteUrl) { // a new sheet that was never saved
+      dirty = false;
+      location.href = config.afterDeleteUrl;
+      return;
+    }
     const resp = await fetch(config.deleteUrl, { method: 'POST' });
     if (resp.ok) { dirty = false; location.href = config.afterDeleteUrl; }
     else alert('Failed to delete: ' + await resp.text());
   });
-
-  /* ---------- archive or draft ---------- */
-  // The admin's Saved in box, at the top of the left column in Edit mode,
-  // shows where the sheet lives. Sheets go one way only: a draft moves into
-  // the archive (with what's on screen, saved or not), and from then on is
-  // edited or deleted there. A version of an archive sheet replaces its
-  // original; any other draft becomes a new archive sheet, and its own
-  // versions become versions of that.
-  const placeBox = document.getElementById('place-box');
-  if (!config.canMove) {
-    placeBox.remove();
-  } else {
-    const place = isLocal ? 'draft' : 'archive';
-    placeBox.querySelectorAll('[data-place]').forEach(b => {
-      b.classList.toggle('eb-btn--on', b.dataset.place === place);
-      if (!isLocal && b.dataset.place === 'draft') {
-        b.disabled = true;
-        b.title = 'An archive sheet stays in the archive: edit or delete it here.';
-      }
-    });
-    if (isLocal) placeBox.querySelector('[data-place=archive]').addEventListener('click', moveToArchive);
-  }
-
-  async function moveToArchive() {
-    const original = model.based_on && (model.based_on.source || 'archive') === 'archive' ? model.based_on : null;
-    const ok = original
-      ? await askConfirm(`Replace "${original.title || 'the original'}" with this version?`, 'Replace', {
-        detail: 'This will overwrite the current version in the archive and cannot be undone.',
-        danger: true,
-      })
-      : await askConfirm(`Add "${model.title.trim() || 'Untitled'}" to the archive?`, 'Add', {
-        detail: 'Once added it will be publicly available. It can then only be edited or deleted, not returned to drafts.',
-      });
-    if (!ok) return;
-    // In the archive it's the song itself again, without a version's name.
-    const { version_name, ...sheet } = model;
-    const resp = await fetch(original ? `/sheets/${encodeURIComponent(original.id)}` : '/sheets', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(sheet),
-    });
-    if (!resp.ok) {
-      alert('Couldn’t move it to the archive: ' + ((await resp.text()) || resp.status));
-      return;
-    }
-    const archiveId = original ? original.id : (await resp.json()).id;
-    // This draft's own versions follow it into the archive's family.
-    for (const v of await store.list('sheets')) {
-      if (!v.based_on || v.based_on.source !== 'local' || v.based_on.id !== leadsheetId) continue;
-      const doc = await store.get('sheets', v.id);
-      if (doc) await store.save('sheets', v.id, Object.assign(doc, { based_on: { id: archiveId, title: model.title, source: 'archive' } }));
-    }
-    // Setlists that play it play the archive sheet instead (keeping its key).
-    for (const s of await store.list('setlists')) {
-      const doc = await store.get('setlists', s.id);
-      if (!doc || !(doc.rows || []).some(r => r.source === 'local' && r.id === leadsheetId)) continue;
-      doc.rows = doc.rows.map(r => {
-        if (r.source !== 'local' || r.id !== leadsheetId) return r;
-        const { source, ...row } = r;
-        return Object.assign(row, { id: archiveId });
-      });
-      await store.save('setlists', s.id, doc);
-    }
-    // Its Arrangements follow it (before removing the draft, which deletes them).
-    const moved = await fetch(`/arrangements/${encodeURIComponent(leadsheetId)}/move`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ to: archiveId }),
-    });
-    if (!moved.ok && moved.status !== 404) {
-      alert('It’s in the archive, but its arrangements couldn’t be moved: ' + ((await moved.text()) || moved.status));
-      dirty = false;
-      location.href = `/sheets/${encodeURIComponent(archiveId)}?mode=edit`;
-      return;
-    }
-    await store.remove('sheets', leadsheetId);
-    dirty = false;
-    location.href = `/sheets/${encodeURIComponent(archiveId)}?mode=edit`;
-  }
 
   /* ---------- setlist PDF ---------- */
   // The setlist page (setlist.html) loads this script with the editor's

@@ -11,7 +11,8 @@
 <script>
   window.LEADSHEET_CONFIG = {{ config_json|safe }};
   const initialSheet = {{ sheet_json|safe }};
-  const leadsheetId = "{{ sheet.id }}";
+  // Empty for a new sheet until its first save (config.createUrl).
+  let leadsheetId = "{{ sheet.id }}";
 </script>
 <script src="/static/user-store.js?v={{ static_version }}"></script>
 <script src="/static/leadsheet-editor.js?v={{ static_version }}"></script>

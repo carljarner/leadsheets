@@ -31,7 +31,6 @@
 .library-section__hint { margin: 0.1rem 0 0; font-size: 0.85rem; }
 .library-section__empty { margin: 0.6rem 0 0; }
 .library-section .setlist-cards { margin-top: 0.75rem; }
-.library-card__tag { font-family: 'Inter', sans-serif; font-size: 0.7rem; letter-spacing: 0; color: var(--text-dim); }
 /* A song without a sheet or lyrics yet. */
 .library-card--empty { background: transparent; border-style: dashed; }
 .library-card--empty .setlist-card__header { color: var(--text-dim); }

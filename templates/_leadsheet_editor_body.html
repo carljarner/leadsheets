@@ -1,5 +1,5 @@
 {# The lead sheet editor's markup: the sheet page, its tools and dialogs.
-   Shared by the archive sheet page (sheet.html) and the browser draft page
+   Shared by the sheet page (sheet.html) and the page of the user's own sheets
    (draft.html) -- static/leadsheet-editor.js looks all of these ids up on load. #}
 <div class="viewer-bar only-viewer no-print">
   <div class="viewer-bar__text">
@@ -11,13 +11,6 @@
 
 <div class="editor-layout">
   <div id="left-column" class="editor-palette editor-palette--left no-print">
-    <div id="place-box" class="edit-box place-box edit-only">
-      <div class="eb-head"><span class="eb-head-title">Saved in</span></div>
-      <span class="eb-seg mode-seg">
-        <button type="button" class="eb-btn" data-place="archive" title="The archive: everyone can see it">Archive</button>
-        <button type="button" class="eb-btn" data-place="draft" title="Your drafts: only you can see them">Draft</button>
-      </span>
-    </div>
     <div class="edit-box transpose-box">
       <div class="eb-head eb-head--toggle">
         <span class="eb-head-title">Transpose</span>
@@ -110,6 +103,7 @@
         <div id="my-versions-label" class="eb-label">Versions</div>
         <div id="my-versions-list" class="practice-links"></div>
         <button type="button" id="make-version-btn" class="btn-small" title="Make your own version of this sheet to change as you like.">Customize</button>
+        <button type="button" id="replace-original-btn" class="btn-small" title="Put this version in the original's place" hidden>Replace original</button>
       </div>
     </div>
 

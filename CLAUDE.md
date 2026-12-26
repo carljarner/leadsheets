@@ -55,7 +55,7 @@ Carl's repos (web-1, deploys, the repos that depend on this one) is in
 
 | Area | Files | Rule file |
 | --- | --- | --- |
-| Routes, roles, archive pages, read API | `app.py`, `sheets.py`, `data_store.py`, `templates/base.html`, `sheets.html`, `sheet.html`, `login.html` | `server.md` |
+| Routes, roles, archive pages, read API | `app.py`, `sheets.py`, `own_sheets.py`, `data_store.py`, `templates/base.html`, `sheets.html`, `sheet.html`, `login.html` | `server.md` |
 | The editor (drawing, editing, Practice mode, PDFs, bundle mode) | `static/leadsheet-editor.js`, `templates/_leadsheet_editor_body.html`, `sheet.html`, `draft.html`, `static/style.css` | `editor.md` |
 | The user's own sheets, setlists, songs and lyrics (browser or server) | `static/user-store.js`, `user_store.py`, `/me/*` in `app.py` | `user-store.md` |
 | Setlists, gig pages, live mode, share links, setlist PDF | `templates/setlists.html`, `setlist.html`, `setlist_view.html`, `setlist_live.html`, `_setlist_pdf.html`, `_date_picker.html`, `static/setlist-pdf.js`, `static/date-picker.js`, `static/live.js`, `shares.py` | `setlists.md` |
@@ -74,7 +74,7 @@ Carl's repos (web-1, deploys, the repos that depend on this one) is in
   rename):
   - `leadsheets/<id>.json`: the archive, one sheet each.
   - `users/admin/{sheets,setlists,repertoire,lyrics}/<id>.json`: the admin's
-    own drafts and versions, setlists, songs and lyrics.
+    versions of sheets (made with Customize), setlists, songs and lyrics.
   - `arrangements/<sheet_id>/index.json` + `<file_id>.<ext>` (under the
     song's id while it has no lead sheet).
   - `shares.json`: share-link tokens.
@@ -95,8 +95,8 @@ Carl's repos (web-1, deploys, the repos that depend on this one) is in
 | Who | How | Sees | Writes |
 | --- | --- | --- | --- |
 | Visitor | nothing | the editor, their own repertoire, sheets, lyrics and setlists (in their browser) | only their browser |
-| Viewer | `VIEWER_PASSWORD` at `/login` | + the archive, the admin's drafts (`/drafts/{id}`), repertoire, lyrics (`/lyrics/{id}`) and Arrangements, all read-only, Practice mode only | only their browser |
-| Admin | `ADMIN_PASSWORD` at `/login` | everything | the archive, own sheets, setlists, repertoire and lyrics on the server, Arrangements, share links |
+| Viewer | `VIEWER_PASSWORD` at `/login` | + the archive, the admin's versions (`/drafts/{id}`), repertoire, lyrics (`/lyrics/{id}`) and Arrangements, all read-only, Practice mode only | only their browser |
+| Admin | `ADMIN_PASSWORD` at `/login` | everything | the archive, versions, setlists, repertoire and lyrics on the server, Arrangements, share links |
 | Share link | `/gig/<token>` | one setlist with its notes, its charts, their Arrangements files and their lyrics (in live mode and as a PDF) | nothing |
 | Another site | `Authorization: Bearer <API_TOKEN>` | `/api/sheets`, `/api/sheets/{id}` | nothing |
 

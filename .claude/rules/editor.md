@@ -11,14 +11,16 @@ paths:
 # The editor (`static/leadsheet-editor.js`)
 
 One IIFE (~6000 lines) that draws a sheet as SVG and edits it. Used by
-`sheet.html` (an archive sheet, a viewer's draft, a share link's chart),
+`sheet.html` (an archive sheet, a new one of the admin's, a version for a
+viewer, a share link's chart),
 `draft.html` (the user's own sheets, `/draft#<id>`), off screen by the
 setlist pages for PDFs, and **copied unchanged into MatRevy**
 (`vendor/leadsheets/`). README → "Embedding the editor" is that contract.
 
 - **Config** comes from `window.LEADSHEET_CONFIG`, merged over defaults at
-  the top: `canEdit`, `canCopy` (Customize), `canMove` (the admin's
-  "Saved in" box), `canDelete`, `storage`, `saveUrl`, `deleteUrl`,
+  the top: `canEdit`, `canCopy` (Customize), `canReplace` (the
+  admin's Replace original), `canDelete`, `storage`, `saveUrl`, `createUrl`
+  (a new archive sheet: answers its first save with its id), `deleteUrl`,
   `afterDeleteUrl`, `fontBase`, `arrangementFiles` (for the delete
   question). The sheet itself is `initialSheet`, its id `leadsheetId`.
 - **`storage`**: `'server'` POSTs the model to `saveUrl` (archive),
@@ -69,7 +71,6 @@ setlist pages for PDFs, and **copied unchanged into MatRevy**
   `File`. Pages that carry a `set` number get a "Set 1", "Set 2" page before
   each set. MatRevy calls it too, so keep the signature. Live mode uses
   `window.renderLeadSheetMarkup(page)` → one page as SVG markup.
-- **"Saved in" box** (admin): a draft moves into the archive one way only; a
-  version of an archive sheet replaces its original; the draft's
-  arrangements follow it (`POST /arrangements/<draft>/move` before the
-  draft is deleted).
+- **Replace original** (admin, on a version of an archive sheet): saves the
+  version, then `POST /me/sheets/<id>/replace-original`, where the server
+  overwrites the original and repoints the setlists (`own_sheets.py`).

@@ -91,8 +91,8 @@
     const store = window.leadsheetStore;
     const archive = {{ sheets_json|safe }};
     const byId = new Map(archive.map(s => [s.id, s]));
-    // The user's own sheets (drafts and versions): in this browser, or on the
-    // server for the admin.
+    // The user's own sheets: in this browser, or on the server for the admin,
+    // whose are all versions of the archive's.
     await store.forgetLostOriginals(archive.map(s => s.id));
     const mine = await store.list('sheets');
     const mineById = new Map(mine.map(s => [s.id, s]));
@@ -309,7 +309,7 @@
       };
       const ownSheets = mine.filter(s => !isListedVersion(s));
       addGroup(ownSheets, 'local', ownSheets.length ? 'Your sheets' : '');
-      addGroup(archive, undefined, ownSheets.length ? 'Archive' : '');
+      addGroup(archive, undefined, ownSheets.length ? 'Lead Sheets' : '');
       showActive();
     }
 
