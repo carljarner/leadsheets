@@ -56,14 +56,19 @@ which is only there when there are any.
     `no-referrer`.
 - **Lyrics** (`/lyrics`): an A4 page in two columns per song, with section
   headings and blue or red highlights. Saves by itself. On a phone they can
-  only be read, shared and saved as a PDF.
+  only be read, shared and saved as a PDF. When a lead sheet has versions, its
+  lyrics have the same ones, listed beside the page. They're the same as the
+  original's until you change them there, and a setlist with the version plays
+  its lyrics. **Reset to original** undoes the changes. Versions are only made
+  on the lead sheet (**Customize**).
 - **Lead Sheets** (`/sheets`): your sheets, with **Export backup** and
   **Import**. A song under **Missing** opens a new sheet for it. A sheet
   belongs to the song it was made for or added with (**Add from lead
   sheets**), or else to the one with the same title; lyrics work the same
   way. Open one to transpose it, follow its links and print it or save it as
   a PDF. **Customize** makes your own version of a sheet to change as you
-  like. If the original is deleted, its versions become sheets of their own.
+  like, with lyrics of its own too. If the original is deleted, its versions
+  become sheets of their own.
   To anyone but the admin and viewers, `/sheets/{id}` and `/sheets/{id}/json`
   return 404 (the "Link is expired" page in a browser).
 - **Arrangements** (`/arrangements`, admin; read-only for a viewer): sheet

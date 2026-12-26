@@ -79,6 +79,7 @@ paths:
   Overview / Arrangements switch where the admin has Edit. The lyrics of
   those songs (`_lyrics_of`) are in its live mode and in the PDF at
   `/gig/<token>/lyrics`, made on the server (`lyrics_pdf.build`);
-  `lyrics.as_played` gives them the same key as `live.js` does. **Anything outside that is a
+  `lyrics.as_played` gives them the same key as `live.js` does. A version in
+  the setlist plays its own lyrics (`lyrics.md`). **Anything outside that is a
   404**, as is an unknown token. The middleware sends `noindex` and
   `Referrer-Policy: no-referrer` for `/gig/`, and `robots.txt` disallows it.

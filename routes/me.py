@@ -44,7 +44,9 @@ async def doc_delete(kind: str, doc_id: str):
     user_store.delete_doc(ADMIN, kind, doc_id)
     if kind in ("sheets", "repertoire"):
         arrangements.delete_sheet(doc_id)
-    elif kind == "setlists":
+    if kind == "sheets":
+        own_sheets.delete_lyrics(ADMIN, doc_id)
+    if kind == "setlists":
         shares.revoke(doc_id)
     return Response(status_code=204)
 

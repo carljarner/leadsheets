@@ -1596,7 +1596,21 @@ button.live__song.is-missing { color: var(--text-dim); }
   /* The key sits 28px from the page edge, as on a lead sheet. */
   margin: 0 -12px 24px;
 }
-.lyrics-head__center { grid-column: 2; text-align: center; }
+.lyrics-head__center { grid-column: 2; position: relative; text-align: center; }
+/* A version's name, in the page's top margin above the title, as on a lead
+   sheet: its baseline 24px above the title's, which stays where it is. */
+.lyrics-version {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 2.7px);
+  left: 0;
+  white-space: nowrap;
+  font-family: 'MuseJazzText', cursive;
+  font-size: 13px;
+  line-height: 1;
+  color: #55504a;
+}
+.lyrics-version[hidden] { display: none; }
 .lyrics-field { outline: none; border-radius: 3px; white-space: pre-wrap; }
 .lyrics-field:focus { background: var(--accent-2-soft); }
 .lyrics-field:empty::before { content: attr(data-placeholder); color: #b3aea6; }
@@ -1698,6 +1712,7 @@ body.lyrics-viewer .lyrics-editor-layout { padding-bottom: 1rem; gap: 0.75rem; m
    lead sheet. */
 body.lyrics-viewer .lyrics-editor-layout > .editor-palette--left,
 body.lyrics-viewer .lyrics-tips,
+body.lyrics-viewer .lyrics-follows,
 body.lyrics-viewer .sheet-delete { display: none; }
 body.lyrics-viewer .lyrics-side { max-width: none; }
 body.lyrics-viewer .practice-box { width: 100%; max-width: none; }
@@ -1738,8 +1753,13 @@ body.lyrics-viewer select.lyrics-key-select:disabled,
   .lyrics-sheet { max-width: none; height: 296mm; border-radius: 0; box-shadow: none; background: #fff; }
   /* Longer lyrics flow over the pages, with the margins on the paper. */
   .lyrics-sheet.is-long { page: lyrics-long; height: auto; min-height: 0; padding: 0; }
+  /* Nothing is printed in those margins, and a version's name is above the
+     title: its first page has some of the top margin as padding instead. */
+  .lyrics-sheet.is-long:has(.lyrics-version:not([hidden])) { page: lyrics-long-version; padding-top: 18px; }
   .lyrics-field:empty::before, .lyrics-body.is-empty::before { content: none; }
   .lyrics-body[contenteditable="true"] > hr { border-top-color: transparent; }
   .lyrics-key.is-empty { visibility: hidden; }
 }
 @page lyrics-long { size: A4 portrait; margin: 30px 40px 40px; }
+@page lyrics-long-version { size: A4 portrait; margin: 30px 40px 40px; }
+@page lyrics-long-version:first { margin-top: 12px; }

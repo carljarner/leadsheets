@@ -15,6 +15,11 @@
  * URL's #fragment, #new is a new one, and ?song=<id> names the repertoire
  * song it's for. A viewer gets the admin's instead, as window.LYRICS_DOC,
  * and can only read them.
+ *
+ * A version of a lead sheet has lyrics of its own at #<the version's id>:
+ * the original's, until something is changed. The first save then stores
+ * them under that id (see Library.lyricsOfSheet). Versions are only made and
+ * named on the lead sheet.
  */
 (async function () {
   const { HL_COLORS, blockElement } = LyricsRender;
@@ -34,7 +39,22 @@
   let doc = window.LYRICS_DOC;
   let stored = !!doc; // false until the first save
   let song = null; // the repertoire song they're for
-  if (!doc && wantedId && wantedId !== 'new') {
+  const version = library.versions.find(v => v.id === wantedId) || null;
+  const versionName = version ? String(version.version_name || '').trim() : '';
+  const original = version && Library.originalLyrics(library, version);
+  if (version) {
+    song = Library.songOfSheet(library, version);
+    const found = Library.lyricsOfSheet(library, version);
+    const whole = found && await store.get('lyrics', found.id).catch(() => null);
+    // Not to be taken for lyrics nobody has written yet, or the first thing
+    // typed would replace them.
+    if (found && !whole) {
+      document.getElementById('lyrics-missing').hidden = false;
+      return;
+    }
+    stored = !!found && found.id === version.id;
+    doc = Object.assign({ title: version.title, artist: version.artist, key: Keys.keyName(version.key) }, whole, { id: version.id });
+  } else if (!doc && wantedId && wantedId !== 'new') {
     doc = await store.get('lyrics', wantedId).catch(() => null);
     stored = !!doc;
     if (!doc) {
@@ -49,7 +69,7 @@
     const songId = new URLSearchParams(location.search).get('song');
     song = library.songs.find(s => s.id === songId) || null;
     if (song) Object.assign(doc, { title: song.title, artist: song.artist, key: Library.keyOf(library, song) });
-  } else {
+  } else if (!version) {
     song = Library.songOf(library, 'lyrics', doc);
   }
   document.getElementById('lyrics-layout').hidden = false;
@@ -564,8 +584,10 @@
       stored = true;
       history.replaceState(null, '', `/lyrics/edit#${encodeURIComponent(doc.id)}`);
       deleteBtn.hidden = false;
+      showVersions();
       try {
-        if (song) await Library.connectNew('lyrics', doc, song);
+        // A version's go with the version, and the song has the original's.
+        if (song && !version) await Library.connectNew('lyrics', doc, song);
       } catch (err) { UI.toast("Couldn't connect the song.", true); }
     },
     status: setStatus,
@@ -574,11 +596,28 @@
     retry: store.onServer ? RETRY_DELAY : 0,
   });
 
-  // The YouTube and Spotify links of the song's lead sheet.
+  /* ---------- Links and versions ---------- */
+
+  const linksBox = document.getElementById('lyrics-links');
+  const linksList = document.getElementById('lyrics-links-list');
+  const versionsBox = document.getElementById('lyrics-versions');
+
+  // The lead sheet's versions, or none for lyrics that aren't stored yet:
+  // the versions have nothing to be the same as before that.
+  function versionsOfThese() {
+    if (!version && !stored) return [];
+    const sheetOf = version
+      ? library.sheets.find(s => Library.versionsOf(library, s).includes(version))
+      : Library.sheetOfLyrics(library, doc, song);
+    return sheetOf ? Library.versionsOf(library, sheetOf) : [];
+  }
+  const nameOf = v => String(v.version_name || '').trim() || 'Untitled version';
+
+  // The YouTube and Spotify links of the lead sheet (a version's its own).
   async function showLinks() {
-    const links = Library.readOnly ? window.LYRICS_LINKS : await Library.practiceLinks(library, song);
-    const holder = document.getElementById('lyrics-links');
-    holder.querySelector('.practice-links').replaceChildren(...links.map(link => {
+    const links = Library.readOnly ? window.LYRICS_LINKS
+      : await Library.practiceLinks(version || (song && Library.docOf(library, 'sheet', song)));
+    linksList.replaceChildren(...links.map(link => {
       const a = document.createElement('a');
       a.className = 'practice-link';
       a.href = link.url;
@@ -587,25 +626,98 @@
       a.textContent = link.label;
       return a;
     }));
-    holder.hidden = !links.length;
+    showVersions();
+  }
+
+  // Listed as beside the lead sheet: "Original" first, then the versions by
+  // name, the one on the page highlighted.
+  function showVersions() {
+    const versions = versionsOfThese();
+    const originalDoc = version ? original : doc;
+    const entries = versions.map(v => [nameOf(v), v]);
+    if (originalDoc) entries.unshift(['Original', originalDoc]);
+    document.getElementById('lyrics-versions-list').replaceChildren(...entries.map(([name, target]) => {
+      const a = document.createElement('a');
+      a.className = 'practice-link';
+      a.classList.toggle('practice-link--current', target.id === doc.id);
+      a.href = Library.lyricsHref(target);
+      a.textContent = name;
+      // It may be the same as this one, so it has to be opened after the last
+      // change here is stored.
+      a.addEventListener('click', async e => {
+        if (saver.isSaved() || e.metaKey || e.ctrlKey || e.shiftKey) return;
+        e.preventDefault();
+        await saver.settled();
+        location.href = a.href;
+      });
+      return a;
+    }));
+    document.getElementById('lyrics-follows').hidden = !original || stored;
+    versionsBox.hidden = !versions.length;
+    if (versions.length && !linksList.firstChild) {
+      const none = document.createElement('div');
+      none.className = 'eb-hint';
+      none.textContent = 'No links yet.';
+      linksList.appendChild(none);
+    }
+    linksBox.hidden = !linksList.firstChild;
+  }
+
+  if (version && original) {
+    const link = document.getElementById('lyrics-based-on-link');
+    link.href = Library.lyricsHref(original);
+    link.textContent = original.title;
+    document.getElementById('lyrics-based-on').hidden = false;
   }
 
   /* ---------- Delete ---------- */
+  // A version's lyrics can't be without any while the original has some, so
+  // there it's a way back to those.
 
   const deleteBtn = document.getElementById('lyrics-delete');
   const deleteModal = document.getElementById('delete-modal');
-  deleteBtn.addEventListener('click', () => {
-    document.getElementById('delete-text').textContent = `Delete the lyrics of "${fieldText(titleEl) || 'Untitled'}"?`;
+  const deleteOk = document.getElementById('delete-ok');
+  if (original) deleteBtn.textContent = deleteOk.textContent = 'Reset to original';
+
+  // The versions that have lyrics of their own now. They go with the
+  // original's, since there's no way to them without it.
+  async function changedVersions() {
+    if (version) return [];
+    const ids = new Set((await store.list('lyrics')).map(d => d.id));
+    return versionsOfThese().filter(v => ids.has(v.id));
+  }
+
+  deleteBtn.addEventListener('click', async () => {
+    const title = fieldText(titleEl) || 'Untitled';
+    let detail = '';
+    if (original) {
+      detail = 'What was changed in this version will be deleted.';
+    } else {
+      try {
+        const names = (await changedVersions()).map(v => `"${nameOf(v)}"`);
+        if (names.length) detail = `The lyrics of its version${names.length === 1 ? '' : 's'} ${names.join(', ')} will be deleted too.`;
+      } catch (err) {
+        UI.toast("Couldn't look up its versions. Try again.", true);
+        return;
+      }
+    }
+    document.getElementById('delete-text').textContent = original
+      ? `Reset the lyrics of "${title}${versionName && ` (${versionName})`}"?`
+      : `Delete the lyrics of "${title}"?`;
+    document.getElementById('delete-detail').textContent = detail;
+    document.getElementById('delete-detail').hidden = !detail;
     deleteModal.hidden = false;
-    document.getElementById('delete-ok').focus();
+    deleteOk.focus();
   });
-  document.getElementById('delete-ok').addEventListener('click', async () => {
+  deleteOk.addEventListener('click', async () => {
     UI.closeModal(deleteModal);
     try {
       // A save on its way would bring them back.
       await saver.settled();
+      for (const v of await changedVersions()) await store.remove('lyrics', v.id);
       await store.remove('lyrics', doc.id);
-      location.replace('/lyrics');
+      if (original) location.reload();
+      else location.replace('/lyrics');
     } catch (err) {
       UI.toast("Couldn't delete the lyrics.", true);
     }
@@ -649,12 +761,14 @@
       }
     }
     if (on) {
+      document.getElementById('viewer-version').textContent = versionName;
       document.getElementById('viewer-title').textContent = fieldText(titleEl) || 'Untitled';
       document.getElementById('viewer-artist').textContent = fieldText(artistEl);
     }
-    // Lyrics not saved yet have no PDF.
-    viewerPdfBtn.disabled = !stored;
-    document.getElementById('viewer-share').hidden = !canShareFiles || !stored;
+    // Lyrics not saved yet have no PDF. (A version's may be the original's.)
+    const written = stored || !!original;
+    viewerPdfBtn.disabled = !written;
+    document.getElementById('viewer-share').hidden = !canShareFiles || !written;
     queueLayout();
   }
   viewerMQ.addEventListener('change', applyViewerMode);
@@ -677,7 +791,8 @@
   async function getPdfFile() {
     if (pdfFile) return pdfFile;
     const resp = await fetch('/lyrics/pdf', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload()),
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(Object.assign(payload(), { version_name: versionName })),
     });
     if (!resp.ok) throw new Error("Couldn't make the PDF.");
     const name = (fieldText(titleEl) || 'Lyrics').replace(/[\\/:*?"<>|]+/g, '').trim() || 'Lyrics';
@@ -718,6 +833,9 @@
   document.execCommand('defaultParagraphSeparator', false, 'div');
   titleEl.textContent = doc.title || '';
   artistEl.textContent = doc.artist || '';
+  const versionEl = document.getElementById('lyrics-version');
+  versionEl.textContent = versionName;
+  versionEl.hidden = !versionName;
   syncKeyLabel();
   renderBlocks(doc.blocks || []);
   deleteBtn.hidden = !stored || Library.readOnly;

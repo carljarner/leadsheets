@@ -77,8 +77,8 @@
         key,
         page: sheet ? pageFor(row, sheet) : null,
         // In the key it's played in, with an arrow when that isn't the
-        // lyrics' own.
-        lyrics: lyrics ? Object.assign({}, lyrics, key
+        // lyrics' own, and with the version's name.
+        lyrics: lyrics ? Object.assign({}, lyrics, { version_name: String(known.version_name || '').trim() }, key
           ? { key, semitones: semitonesBetween(lyrics.key, key) }
           : {}) : null,
       };

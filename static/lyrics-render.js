@@ -45,12 +45,14 @@
 
   // A read-only page: the same header and two-column body as the editor's.
   // In a setlist the key can have moved: by `semitones`, shown as an arrow.
+  // `version_name` is that of the lead sheet version it's played with.
   function sheet(doc) {
     const article = document.createElement('article');
     article.className = 'lyrics-sheet';
     const head = document.createElement('header');
     head.className = 'lyrics-head';
     const center = div('lyrics-head__center');
+    if (doc.version_name) center.appendChild(div('lyrics-version', doc.version_name));
     center.append(div('lyrics-field lyrics-title', doc.title || ''), div('lyrics-field lyrics-artist', doc.artist || ''));
     const key = div('lyrics-key' + (doc.key ? '' : ' is-empty'), keyLabel(doc.key, doc.semitones));
     head.append(center, key);

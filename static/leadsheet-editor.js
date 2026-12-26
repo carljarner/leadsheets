@@ -3190,8 +3190,13 @@
 
     svg.appendChild(svgRect(0, -PAGE_TOP_PAD, PAGE_W, PAGE_H, { cls: 'page-bg' }));
 
-    const titleStr = shownTitle(model);
-    svg.appendChild(svgText(titleStr, PAGE_W / 2, PAGE_MARGIN, { cls: 'page-title-text', anchor: 'middle', size: 22 }));
+    // A version's name goes above the title, in the page's top margin, so
+    // the title and everything under it stay where the original has them.
+    const versionStr = versionName(model);
+    if (versionStr) {
+      svg.appendChild(svgText(versionStr, PAGE_W / 2, PAGE_MARGIN - 24, { cls: 'page-key-text', anchor: 'middle', size: 13 }));
+    }
+    svg.appendChild(svgText(model.title || 'Untitled', PAGE_W / 2, PAGE_MARGIN, { cls: 'page-title-text', anchor: 'middle', size: 22 }));
     const artistStr = String(model.artist || '').trim();
     if (artistStr) {
       svg.appendChild(svgText(artistStr, PAGE_W / 2, PAGE_MARGIN + 22, { cls: 'page-key-text', anchor: 'middle', size: 13 }));
@@ -3209,22 +3214,30 @@
     syncEditBox();
   }
 
-  // The title as shown, with a version's name: "Song (MatRevy 26)".
-  function shownTitle(sheet) {
+  function versionName(sheet) { return String(sheet.version_name || '').trim(); }
+
+  // The title in running text, with a version's name: "Song (MatRevy 26)".
+  function titleInText(sheet) {
     const title = sheet.title || 'Untitled';
-    const name = String(sheet.version_name || '').trim();
+    const name = versionName(sheet);
     return name ? `${title} (${name})` : title;
   }
 
-  function render() {
-    document.getElementById('viewer-title').textContent = shownTitle(model);
+  // The heading over the sheet on a phone, laid out like the sheet's own.
+  function renderViewerHeading() {
+    document.getElementById('viewer-version').textContent = versionName(model);
+    document.getElementById('viewer-title').textContent = model.title || 'Untitled';
     document.getElementById('viewer-artist').textContent = model.artist || '';
+  }
+
+  function render() {
+    renderViewerHeading();
     document.getElementById('sheet-title').value = model.title;
     document.getElementById('sheet-artist').value = model.artist || '';
     // Only a version has a name of its own.
-    const versionName = document.getElementById('sheet-version-name');
-    versionName.hidden = !model.based_on;
-    versionName.value = model.version_name || '';
+    const versionInput = document.getElementById('sheet-version-name');
+    versionInput.hidden = !model.based_on;
+    versionInput.value = model.version_name || '';
     sheetKeyButton.refresh();
     renderLinkInputs();
     renderPracticeLinks();
@@ -5318,12 +5331,12 @@
   /* ---------- toolbar wiring ---------- */
   document.getElementById('sheet-title').addEventListener('input', e => {
     model.title = e.target.value;
-    document.getElementById('viewer-title').textContent = shownTitle(model);
+    renderViewerHeading();
     markDirty(); renderSvg();
   });
   document.getElementById('sheet-version-name').addEventListener('input', e => {
     model.version_name = e.target.value;
-    document.getElementById('viewer-title').textContent = shownTitle(model);
+    renderViewerHeading();
     markDirty(); renderSvg();
   });
   document.getElementById('sheet-artist').addEventListener('input', e => { model.artist = e.target.value; markDirty(); renderSvg(); });
@@ -5495,6 +5508,15 @@
       location.href = `/draft#${encodeURIComponent(id)}`;
     });
   }
+  // Whether the version's lyrics were changed, so that it has its own (on
+  // leadsheets.dk, Library.lyricsOfSheet). They follow the version, so the
+  // questions below say so.
+  async function hasOwnLyrics() {
+    if (!store || !isLocal || !model.based_on) return false;
+    try {
+      return (await store.list('lyrics')).some(d => d.id === leadsheetId);
+    } catch (err) { return false; }
+  }
   // The admin can put a version (as it is on screen, saved or not) in its
   // original's place. The server then points its setlists at the original.
   if (config.canReplace && isLocal && model.based_on && model.based_on.source !== 'local') {
@@ -5502,7 +5524,7 @@
     replaceBtn.hidden = false;
     replaceBtn.addEventListener('click', async () => {
       const ok = await askConfirm(`Replace "${model.based_on.title || 'the original'}" with this version?`, 'Replace', {
-        detail: 'This overwrites the original and cannot be undone.',
+        detail: `This overwrites the original${await hasOwnLyrics() ? ' and its lyrics' : ''} and cannot be undone.`,
         danger: true,
       });
       if (!ok) return;
@@ -5890,8 +5912,9 @@
   else document.getElementById('delete-btn').addEventListener('click', async () => {
     // An archive sheet's Arrangements go with it.
     const files = config.arrangementFiles || 0;
-    const detail = files ? `Its ${files} arrangement file${files === 1 ? '' : 's'} will be deleted too.` : '';
-    if (!await askConfirm(`Delete "${shownTitle(model).trim()}"?`, 'Delete', { detail, danger: true })) return;
+    const detail = files ? `Its ${files} arrangement file${files === 1 ? '' : 's'} will be deleted too.`
+      : await hasOwnLyrics() ? 'Its lyrics will be deleted too.' : '';
+    if (!await askConfirm(`Delete "${titleInText(model).trim()}"?`, 'Delete', { detail, danger: true })) return;
     try {
       if (config.storage === 'local') {
         await window.leadsheetStore.remove('sheets', leadsheetId);

@@ -4,7 +4,8 @@ which can be highlighted blue or red. Ported from the James Band intern app.
 
 Kept like a user's other things (user_store.py): one record each, on the
 server for the admin and in the browser for everyone else. Which song they
-belong to is on the song (repertoire.py).
+belong to is on the song (repertoire.py). The lyrics changed for a version of
+a lead sheet have that version's id (repertoire.lyrics_of_sheet).
 
 "blocks" holds the text, top to bottom: [{"type": "section" | "line" |
 "break", "runs": [{"text": str, "hl": "blue" | "red" | None}]}]. A blank
@@ -94,4 +95,5 @@ def clean_for_pdf(doc: dict) -> dict:
     cleaned = clean(doc)
     if sum(len(run["text"]) for block in cleaned["blocks"] for run in block["runs"]) > MAX_PDF_TEXT:
         raise Refused("The lyrics are too long for a PDF.")
-    return cleaned
+    # A version's name is its lead sheet's, so it's only sent along to draw.
+    return dict(cleaned, version_name=clean_text(doc.get("version_name")))

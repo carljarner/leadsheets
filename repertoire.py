@@ -61,10 +61,18 @@ def song_of_sheet(songs: list[dict], sheet: dict, source: str) -> dict | None:
     return next((s for s in songs if s.get("sheet") == ref), None)
 
 
-def lyrics_of_sheet(songs: list[dict], lyrics: list[dict], sheet: dict, source: str) -> dict | None:
+def lyrics_of_sheet(songs: list[dict], lyrics: list[dict], own: list[dict], sheet: dict, source: str) -> dict | None:
     """The lyrics a setlist's live mode shows for a sheet: its song's, or
-    else the ones with the sheet's title. The same as Library.lyricsOfSheet
-    in static/library.js."""
+    else the ones with the sheet's title. A version has its original's until
+    they're changed for it: from then on it has its own, stored under the
+    version's id. `own` is the user's own sheets, to tell those apart. The
+    same as Library.lyricsOfSheet in static/library.js."""
+    versions = {s["id"] for s in own if s.get("based_on")}
+    if source == "local" and sheet["id"] in versions:
+        changed = next((d for d in lyrics if d["id"] == sheet["id"]), None)
+        if changed:
+            return changed
+    lyrics = [d for d in lyrics if d["id"] not in versions]
     by_id = {d["id"]: d for d in lyrics}
     song = song_of_sheet(songs, sheet, source)
     if song and song.get("lyrics") in by_id:

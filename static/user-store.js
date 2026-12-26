@@ -4,12 +4,14 @@
  *               archive (own_sheets.py)
  *               (those carry `based_on: { id, title, source }`, source being
  *               'archive' -- the default -- or 'local' for one of these sheets,
- *               and `version_name`, shown after the title: "Song (MatRevy 26)")
+ *               and `version_name`: above the title on the sheet itself,
+ *               "Song (MatRevy 26)" in lists)
  *   setlists -- named setlists: { name, rows }
  *   repertoire -- the songs they play, one record each, with what each is
  *               connected to: { title, artist, key, sheet, lyrics }
  *               (repertoire.py says what's in them, library.js connects them)
- *   lyrics   -- { title, artist, key, blocks } (lyrics.py)
+ *   lyrics   -- { title, artist, key, blocks } (lyrics.py). Those changed for a
+ *               version of a sheet have the version's id (Library.lyricsOfSheet)
  *
  * Viewers keep them in this browser's localStorage. The admin keeps them on
  * the server (/me/<kind>/<id>, see user_store.py), so they're the same on
@@ -42,7 +44,7 @@
     return entry;
   }
 
-  // A sheet's title as shown, with its version's name: "Song (MatRevy 26)".
+  // A sheet's title in a list, with its version's name: "Song (MatRevy 26)".
   function displayTitle(sheet) {
     const title = sheet.title || 'Untitled';
     const name = String(sheet.version_name || '').trim();
@@ -278,6 +280,13 @@
       if (!doc) continue;
       delete doc.based_on;
       await backend.putAsIs('sheets', doc);
+      // The lyrics changed for it are then lyrics like any other, with its
+      // name when others have their title.
+      const lyrics = await backend.list('lyrics');
+      const title = d => String(d.title || '').trim().toLowerCase();
+      if (!lyrics.some(d => d.id === doc.id) || !lyrics.some(d => d.id !== doc.id && title(d) === title(doc))) continue;
+      const changed = await backend.get('lyrics', doc.id);
+      if (changed) await backend.putAsIs('lyrics', Object.assign(changed, { title: displayTitle(doc) }));
     }
   }
 
@@ -311,7 +320,11 @@
 
     async remove(kind, id) {
       await ready;
+      // A version takes the lyrics changed for it along. The server does that
+      // itself for the admin's (routes/me.py).
+      const sheet = kind === 'sheets' && !onServer ? await backend.get(kind, id) : null;
       await backend.remove(kind, id);
+      if (sheet && sheet.based_on) await backend.remove('lyrics', id);
       if (kind === 'sheets') await forgetLostOriginals(null);
     },
 

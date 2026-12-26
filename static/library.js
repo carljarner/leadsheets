@@ -59,12 +59,15 @@
     // Versions live under their song's sheet, so only originals are connected.
     const sheets = archive.concat(own.filter(s => !s.based_on)).sort(byTitle);
     const versions = own.filter(s => s.based_on);
+    // So do the lyrics changed for a version, which have the version's id.
+    const versionIds = new Set(versions.map(v => v.id));
     const library = {
       readOnly,
       songs: [...songs].sort(byTitle),
-      lyrics: [...lyrics].sort(byTitle),
+      lyrics: lyrics.filter(d => !versionIds.has(d.id)).sort(byTitle),
       sheets,
       versions,
+      versionLyrics: lyrics.filter(d => versionIds.has(d.id)),
     };
     await autoLink(library, fresh);
     return library;
@@ -146,20 +149,24 @@
   }
 
   /* ---------- Removing a song ---------- */
-  // What is deleted along with a song: { sheet, versions, lyrics }, as stored
-  // now, since the page may have been open a while. Its arrangements are the
-  // server's, which deletes them with the sheet and the song.
+  // What is deleted along with a song: { sheet, versions, lyrics,
+  // versionLyrics }, as stored now, since the page may have been open a while.
+  // `versionLyrics` is how many versions have lyrics of their own. Its
+  // arrangements are the server's, which deletes them with the sheet and the
+  // song.
   async function belongingsOf(song) {
     const stored = await store.get('repertoire', song.id) || song;
     const [own, lyrics] = await Promise.all([store.list('sheets'), store.list('lyrics')]);
     const ref = stored.sheet;
     const found = ref && (ref.source === 'archive' ? store.onServer : own.some(s => s.id === ref.id));
+    const versions = found
+      ? own.filter(s => s.based_on && s.based_on.id === ref.id && (s.based_on.source || 'archive') === ref.source)
+      : [];
     return {
       sheet: found ? ref : null,
-      versions: found
-        ? own.filter(s => s.based_on && s.based_on.id === ref.id && (s.based_on.source || 'archive') === ref.source)
-        : [],
+      versions,
       lyrics: lyrics.some(d => d.id === stored.lyrics) ? stored.lyrics : null,
+      versionLyrics: versions.filter(v => lyrics.some(d => d.id === v.id)).length,
     };
   }
 
@@ -170,8 +177,9 @@
     const without = (docs, id) => docs.filter(d => d.id !== id);
     const { sheet, versions, lyrics } = await belongingsOf(song);
     for (const version of versions) {
-      await store.remove('sheets', version.id);
+      await store.remove('sheets', version.id); // and its lyrics
       library.versions = without(library.versions, version.id);
+      library.versionLyrics = without(library.versionLyrics, version.id);
     }
     if (sheet) {
       if (sheet.source === 'archive') {
@@ -199,22 +207,37 @@
   }
 
   /* ---------- What goes with what ---------- */
+  // The sheet a version is of, as a song names it; any other sheet is its own.
+  const originalOf = sheet => (sheet.based_on
+    ? { id: sheet.based_on.id, source: sheet.based_on.source || 'archive' }
+    : KINDS.sheet.ref(sheet));
+  const songOfSheet = (library, sheet) => library.songs.find(s => KINDS.sheet.same(s.sheet, originalOf(sheet))) || null;
+
   // The lyrics live mode shows for a setlist's sheet: its song's, or else
-  // the ones with the sheet's title. A version counts as its original. The
-  // same as repertoire.lyrics_of_sheet, for share links.
+  // the ones with the sheet's title. A version has its original's until
+  // they're changed for it (in the lyrics editor): from then on it has its
+  // own, stored under the version's id. The same as
+  // repertoire.lyrics_of_sheet, for share links.
   function lyricsOfSheet(library, sheet) {
-    const original = sheet.based_on
-      ? { id: sheet.based_on.id, source: sheet.based_on.source || 'archive' }
-      : { id: sheet.id, source: sheet.source };
-    const song = library.songs.find(s => KINDS.sheet.same(s.sheet, original));
+    const changed = sheet.source === 'local' && library.versionLyrics.find(d => d.id === sheet.id);
+    return changed || originalLyrics(library, sheet);
+  }
+  function originalLyrics(library, sheet) {
+    const song = songOfSheet(library, sheet);
     const own = song && docOf(library, 'lyrics', song);
     if (own) return own;
     return library.lyrics.find(d => fold(d.title) === fold(sheet.title)) || null;
   }
 
-  // The YouTube and Spotify links of the song's lead sheet: [{ label, url }].
-  async function practiceLinks(library, song) {
-    const sheet = song && docOf(library, 'sheet', song);
+  // The lead sheet that lyrics go with: their song's, or without a song one
+  // with their title. It has the versions they have.
+  function sheetOfLyrics(library, doc, song) {
+    if (song) return docOf(library, 'sheet', song);
+    return library.sheets.find(s => (originalLyrics(library, s) || {}).id === doc.id) || null;
+  }
+
+  // The YouTube and Spotify links of a lead sheet: [{ label, url }].
+  async function practiceLinks(sheet) {
     if (!sheet) return [];
     let doc = null;
     try {
@@ -369,9 +392,9 @@
   }
 
   window.Library = {
-    readOnly, load, docOf, songOf, versionsOf, keyOf, connectNew, addSongFor,
+    readOnly, load, docOf, songOf, songOfSheet, versionsOf, keyOf, connectNew, addSongFor,
     belongingsOf, removeSong,
-    lyricsOfSheet, practiceLinks, sheetHref, lyricsHref,
+    lyricsOfSheet, originalLyrics, sheetOfLyrics, practiceLinks, sheetHref, lyricsHref,
     card, section, sections, renderSections, wireSearch, reloadOnReturn, NO_SONGS,
   };
 })();

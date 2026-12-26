@@ -3,6 +3,7 @@
    (draft.html) -- static/leadsheet-editor.js looks all of these ids up on load. #}
 <div class="viewer-bar only-viewer no-print">
   <div class="viewer-bar__text">
+    <div id="viewer-version" class="viewer-bar__artist"></div>
     <div id="viewer-title" class="viewer-bar__title"></div>
     <div id="viewer-artist" class="viewer-bar__artist"></div>
   </div>
@@ -75,7 +76,7 @@
       <button type="button" id="print-btn" class="btn-small sheet-print">Print</button>
       <input type="text" id="sheet-title" class="editor-title-input" placeholder="Song title" />
       <input type="text" id="sheet-artist" class="editor-artist-input" placeholder="Artist" />
-      <input type="text" id="sheet-version-name" class="editor-artist-input" placeholder="Version name" title="Shown in parentheses after the title" hidden />
+      <input type="text" id="sheet-version-name" class="editor-artist-input" placeholder="Version name" title="Shown above the title" hidden />
       <div class="sheet-save">
         <span id="save-status" class="save-status">Saved</span>
         <button type="button" id="save-btn" class="primary btn-small">Save</button>

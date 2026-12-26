@@ -21,6 +21,23 @@ to is on the song (`library.md`).
 - **Pages**: `/lyrics/edit#<id>` (`#new`, `?song=<id>` for a song's first
   lyrics) loads from the store and saves by itself. `/lyrics/<id>` is the
   same template for a viewer, with the lyrics in the page (`doc`), read-only.
+- **Lyrics have the versions their lead sheet has** (Carl's decision), and
+  versions are only made, named and deleted on the lead sheet, so the lyrics
+  page lists them but has no Customize. Until something is changed, a
+  version's lyrics are the original's and nothing is stored, so they follow
+  what is changed there. The first save stores them **under the version's own
+  id** (`draft-…`): that id is the whole connection. `Library.load` keeps
+  those apart (`versionLyrics`), or they'd show as "Not connected".
+  - `/lyrics/edit#<version id>` opens them. **Reset to original** deletes
+    what is stored. Deleting the original's lyrics deletes its versions' too,
+    since there'd be no way to them.
+  - They follow the version: deleted with it (`doc_delete`, `store.remove`),
+    in the original's place with Replace original, and lyrics like any other
+    when the original sheet is deleted (`own_sheets.py`,
+    `forgetLostOriginals`).
+  - The version's name is never stored with them, only drawn
+    (`version_name` in `LyricsRender.sheet`, `lyrics_pdf` and `/lyrics/pdf`),
+    where a lead sheet has it.
 - The id is made before the first save, so a save sent while leaving can
   create the record. Nothing is stored until something is typed.
 - **New lyrics start with the real text "Title" and "Artist"**, like a new

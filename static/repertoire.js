@@ -345,11 +345,13 @@
 
   const count = (n, what) => `${n} ${what}${n === 1 ? '' : 's'}`;
 
-  // "It has a lead sheet with 2 versions, lyrics and 3 arrangement files."
-  function describe(song, { sheet, versions, lyrics }) {
+  // "It has a lead sheet with 2 versions, lyrics with 1 version and 3
+  // arrangement files." Only versions with lyrics of their own count there.
+  function describe(song, { sheet, versions, lyrics, versionLyrics }) {
     const parts = [];
-    if (sheet) parts.push('a lead sheet' + (versions.length ? ` with ${count(versions.length, 'version')}` : ''));
-    if (lyrics) parts.push('lyrics');
+    const withVersions = n => (n ? ` with ${count(n, 'version')}` : '');
+    if (sheet) parts.push('a lead sheet' + withVersions(versions.length));
+    if (lyrics || versionLyrics) parts.push('lyrics' + withVersions(versionLyrics));
     const n = files ? (files[song.id] || 0) + ((sheet && files[sheet.id]) || 0) : 0;
     if (n) parts.push(count(n, 'arrangement file'));
     const last = parts.pop();

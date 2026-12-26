@@ -1,7 +1,7 @@
 """Lyrics as PDF pages, drawn like the Lyrics editor's A4 page
 (static/lyrics-editor.js, .lyrics-sheet in static/library.css) under a
 header like a lead sheet's (static/leadsheet-editor.js, renderSvg): the
-title and artist centred, and the key top right. Then the lyrics in two
+title and artist centred, a version's name above them, and the key top right. Then the lyrics in two
 columns, the left one filling first, or up to the column break if there is
 one. Section headings are bold and highlights keep their blue or red.
 Copied from the James Band intern app.
@@ -50,6 +50,7 @@ HIGHLIGHTS = {"blue": "#c9e2ff", "red": "#ffcdcd"}
 HEAD_MARGIN = 28 * PX
 HEAD_BASELINE = 47 * PX
 ARTIST_BASELINE = 69 * PX
+VERSION_BASELINE = 23 * PX  # a version's name, above the title
 TITLE_SIZE, ARTIST_SIZE, KEY_SIZE = 22 * PX, 13 * PX, 15 * PX
 HEAD_COLOR = HexColor("#1a1815")
 DIM_COLOR = HexColor("#55504a")
@@ -186,6 +187,7 @@ class _SongHeader(Flowable):
         fonts = _fonts()
         title = str(self.song.get("title") or "")
         artist = str(self.song.get("artist") or "")
+        version = str(self.song.get("version_name") or "").strip()
         key = str(self.song.get("key") or "")
         # The title's column is the middle two thirds of the header, as in
         # the editor's grid.
@@ -198,6 +200,9 @@ class _SongHeader(Flowable):
         if artist:
             canvas.setFont(fonts["head"], ARTIST_SIZE)
             canvas.drawCentredString(PAGE_W / 2, PAGE_H - ARTIST_BASELINE, artist)
+        if version:
+            canvas.setFont(fonts["head"], ARTIST_SIZE)
+            canvas.drawCentredString(PAGE_W / 2, PAGE_H - VERSION_BASELINE, version)
         if key:
             self._draw_key(canvas, fonts, key, int(self.song.get("semitones") or 0))
         canvas.restoreState()
@@ -215,7 +220,8 @@ def _frames(top: float, prefix: str) -> list[Frame]:
 
 def build(songs: list[dict], missing: list[str] = ()) -> bytes:
     """A PDF of `songs` in order: each a lyrics doc's title, artist and
-    blocks, plus the header's key and semitones (for the arrow; 0 for none).
+    blocks, plus the header's key and semitones (for the arrow; 0 for none)
+    and a version's name.
     The titles in `missing`, a setlist's songs without lyrics, are listed on
     a page of their own at the front."""
     buf = BytesIO()

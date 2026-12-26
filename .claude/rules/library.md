@@ -63,5 +63,6 @@ admin's.
   closes every `.modal-overlay` on Escape, an outside click and
   `.modal-cancel`, except those with `data-manual-close`. The editor has
   its own modal handling, so sheet pages don't load it.
-- `repertoire.lyrics_of_sheet` (share links) and `Library.lyricsOfSheet` must
+- `repertoire.lyrics_of_sheet` (share links) and `Library.lyricsOfSheet` say
+  which lyrics a sheet has, a version's own included (`lyrics.md`). They must
   agree, as must `repertoire.fold` and `Library.fold`.

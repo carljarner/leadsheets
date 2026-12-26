@@ -62,15 +62,18 @@ def _arrangement_owners(gig: dict) -> set[str]:
 
 def _lyrics_of(gig: dict) -> dict[str, dict]:
     """The lyrics of the gig's songs that have any, by the sheet as the
-    setlist's rows name it: "archive:<id>" or "local:<id>"."""
+    setlist's rows name it: "archive:<id>" or "local:<id>". A version's say
+    its name."""
     songs = user_store.list_docs(ADMIN, "repertoire")
     all_lyrics = user_store.list_docs(ADMIN, "lyrics")
-    found = {
-        f"{source}:{sheet_id}": repertoire.lyrics_of_sheet(songs, all_lyrics, sheet, source)
-        for source in ("archive", "local")
-        for sheet_id, sheet in gig[source].items()
-    }
-    return {key: doc for key, doc in found.items() if doc}
+    own = user_store.list_docs(ADMIN, "sheets")
+    found = {}
+    for source in ("archive", "local"):
+        for sheet_id, sheet in gig[source].items():
+            doc = repertoire.lyrics_of_sheet(songs, all_lyrics, own, sheet, source)
+            if doc:
+                found[f"{source}:{sheet_id}"] = dict(doc, version_name=sheet.get("version_name") or "")
+    return found
 
 
 @router.get("", response_class=HTMLResponse)

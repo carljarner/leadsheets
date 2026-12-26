@@ -5,7 +5,10 @@
 {# The lyrics editor (static/lyrics-editor.js), which loads the user's own
    lyrics by the id in the URL's #fragment. A viewer gets the admin's with
    the page (doc) and only reads them. #}
-<p class="no-print"><a class="back" href="/lyrics">&larr; Lyrics</a></p>
+<p class="no-print">
+  <a class="back" href="/lyrics">&larr; Lyrics</a>
+  <span id="lyrics-based-on" class="muted draft-based-on" hidden>&middot; Version of <a id="lyrics-based-on-link"></a></span>
+</p>
 <p id="lyrics-missing" class="muted" hidden>These lyrics aren't saved {{ 'any more' if role == 'admin' else 'in this browser' }}.</p>
 
 <div id="lyrics-layout" class="lyrics-page{{ ' is-read-only' if role == 'viewer' }}" hidden>
@@ -13,6 +16,7 @@
      viewer: the song with a PDF button, the page, and Share below. #}
   <div class="viewer-bar only-viewer no-print">
     <div class="viewer-bar__text">
+      <div id="viewer-version" class="viewer-bar__artist"></div>
       <div id="viewer-title" class="viewer-bar__title"></div>
       <div id="viewer-artist" class="viewer-bar__artist"></div>
     </div>
@@ -44,6 +48,8 @@
         <article id="lyrics-sheet" class="lyrics-sheet">
           <header class="lyrics-head">
             <div class="lyrics-head__center">
+              {# The lead sheet's, so it's changed there. #}
+              <div id="lyrics-version" class="lyrics-version" hidden></div>
               <div id="lyrics-title" class="lyrics-field lyrics-title" contenteditable="plaintext-only" spellcheck="false" data-placeholder="Song title" role="textbox" aria-label="Song title"></div>
               <div id="lyrics-artist" class="lyrics-field lyrics-artist" contenteditable="plaintext-only" spellcheck="false" data-placeholder="Artist" role="textbox" aria-label="Artist"></div>
             </div>
@@ -57,10 +63,17 @@
     </div>
 
     <div class="editor-palette editor-palette--side lyrics-side no-print">
-      {# The song's links, from its lead sheet. #}
+      {# The links of the lead sheet, and its versions: each has its own
+         lyrics too. They're only made on the lead sheet, so there's no
+         Customize here. #}
       <div id="lyrics-links" class="edit-box practice-box" hidden>
         <div class="eb-head"><span class="eb-head-title">Links</span></div>
-        <div class="practice-links"></div>
+        <div id="lyrics-links-list" class="practice-links"></div>
+        <div id="lyrics-versions" class="my-versions" hidden>
+          <div class="eb-label">Versions</div>
+          <div id="lyrics-versions-list" class="practice-links"></div>
+          <div id="lyrics-follows" class="eb-hint lyrics-follows" hidden>The same as the original until you change it.</div>
+        </div>
       </div>
       <div class="edit-box lyrics-tips edit-only">
         <div class="eb-head"><span class="eb-head-title">Tips</span></div>
@@ -83,6 +96,7 @@
 <div id="delete-modal" class="modal-overlay" hidden>
   <div class="modal-box modal-box--centered modal-box--confirm" role="dialog" aria-modal="true" aria-labelledby="delete-text">
     <p id="delete-text"></p>
+    <p id="delete-detail" class="muted confirm-detail"></p>
     <div class="modal-actions">
       <button type="button" class="btn-small modal-cancel">Cancel</button>
       <button type="button" id="delete-ok" class="danger btn-small">Delete</button>

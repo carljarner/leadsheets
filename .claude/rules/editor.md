@@ -53,6 +53,10 @@ setlist pages for PDFs, and **copied unchanged into MatRevy**
 - **Modes**: Practice (default; transpose, links, print, PDF) and Edit
   (`?mode=edit`, only with `canEdit`). Screens under 1200 px are always
   Practice; under 700 px get the phone layout.
+- **A version's name is drawn above the title**, small and grey like the
+  artist, in the page's top margin: the title and everything under it stay
+  where the original has them. Lists and messages, which have one line,
+  write "Song (MatRevy 26)" instead (`titleInText`, `displayTitle`).
 - **Undo/redo**: whole-model snapshots (`pageHistory`, 30 steps), a step
   closes when edits pause. The staff editor has its own undo. Cmd+S saves.
 - **PDF**: the SVG is cloned with computed styles inlined, rendered to a JPEG
