@@ -1,55 +1,14 @@
-/* What the setlist editor (/setlist/edit), the setlist's page (/setlist/view)
- * and live mode (/setlist/live) share: a setlist's rows and keys, and the PDF
- * of a setlist -- each sheet in order, in the setlist's key or its own,
- * perhaps after a setlist page split into sets at the pauses. Needs keys.js.
- * The setlist's page includes _setlist_pdf.html (the menu, the modals and the
- * lead sheet editor's page off screen, which draws each sheet in turn; see
- * window.buildLeadSheetBundle in leadsheet-editor.js).
+/* The PDFs on the setlist's page (setlist_view.html): the Lead sheets menu,
+ * and the PDF it makes, each sheet in order, in the setlist's key or its own,
+ * perhaps after a setlist page split into sets at the pauses. The page
+ * includes _setlist_pdf.html: the menu, the modals and the lead sheet
+ * editor's page off screen, which draws each sheet in turn (see
+ * window.buildLeadSheetBundle in leadsheet-editor.js). Needs ui.js, keys.js
+ * and setlists.js.
  */
 (function () {
-  const { readKey, keyList, prefersFlats, semitonesTo } = window.Keys;
-
-  /* ---------- Rows and their keys ---------- */
-  function originalKey(sheet) {
-    const k = readKey(sheet.key);
-    return k ? keyList(k.minor)[k.pc] : '';
-  }
-  // How far it's moved, in whole tones like the key menu ("1.5 ↑"); empty when not.
-  function amountLabel(semitones) {
-    return semitones ? `${Math.abs(semitones) / 2} ${semitones > 0 ? '↑' : '↓'}` : '';
-  }
-  // The key a row is played in, as the setlist's page shows it: "E (1 ↑)",
-  // the sheet's own key text when it can't be read, or ''.
-  function rowKeyLabel(sheet, key) {
-    const sheetKey = readKey(sheet.key);
-    if (!sheetKey) return String(sheet.key || '').trim();
-    const amount = amountLabel(semitonesTo(sheetKey, key));
-    return amount ? `${key} (${amount})` : key;
-  }
-  // A setlist's rows as its pages play them: sheets deleted since are
-  // dropped, and a key that no longer fits its sheet falls back to the
-  // sheet's own.
-  function playableRows(setlist, sheetFor) {
-    return (setlist.rows || []).filter(r => r.type === 'break' || sheetFor(r)).map(r => {
-      if (r.type === 'break') return { type: 'break' };
-      const sheet = sheetFor(r);
-      const sheetKey = readKey(sheet.key);
-      const fits = sheetKey && keyList(sheetKey.minor).includes(r.key);
-      const row = { type: 'song', id: r.id, key: fits ? r.key : originalKey(sheet) };
-      if (r.source === 'local') row.source = 'local';
-      return row;
-    });
-  }
-  // A row's sheet and how to draw it for the editor's bundle mode: how far
-  // to move it, and whether to spell it with flats.
-  function pageFor(row, sheet) {
-    const sheetKey = readKey(sheet.key);
-    return {
-      sheet,
-      semitones: sheetKey ? semitonesTo(sheetKey, row.key) : 0,
-      flats: sheetKey ? prefersFlats(keyList(sheetKey.minor).indexOf(row.key), sheetKey.minor) : false,
-    };
-  }
+  const { readKey } = window.Keys;
+  const { amountLabel, pageFor } = window.Setlists;
 
   // "2026-09-05" as the James Band intern app writes it: "5. sep. 2026".
   const DA_MONTHS_ABBR = ['jan.', 'feb.', 'mar.', 'apr.', 'maj', 'jun.',
@@ -58,40 +17,21 @@
     const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value || '');
     return m ? `${Number(m[3])}. ${DA_MONTHS_ABBR[Number(m[2]) - 1]} ${m[1]}` : '';
   }
-  // ... and as the setlist's date picker shows it: "5 September 2026".
-  const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July',
-    'August', 'September', 'October', 'November', 'December'];
-  function longDate(value) {
-    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value || '');
-    return m ? `${Number(m[3])} ${MONTHS[Number(m[2]) - 1]} ${m[1]}` : '';
-  }
 
   /* ---------- PDF ---------- */
-  // A row's whole sheet: one of the user's own (source 'local', from the
-  // store) or the archive's, fetched. `title` names it if that fails.
-  async function loadSheet(store, row, title) {
-    if (row.source === 'local') {
-      const sheet = await store.get('sheets', row.id);
-      if (!sheet) throw new Error(`"${title}" isn't saved any more`);
-      return sheet;
-    }
-    const resp = await fetch(`/sheets/${encodeURIComponent(row.id)}/json`);
-    if (!resp.ok) throw new Error(`couldn't load "${title}"`);
-    return resp.json();
-  }
-
   // Makes a page's PDFs, one at a time, behind the progress modal (the same
   // as the intern app's gig page). `current()` gives the setlist as it is
   // now, { name, date, rows } (rows as stored, without the page's own
   // fields); `loadSheet(row)` resolves to the row's whole sheet, or throws
-  // with what went wrong. `onError(text)` shows why there's no PDF.
+  // with what went wrong. A toast says why there's no PDF.
   //
   // What to make is told by the options:
   //   original   every sheet in its own key, not the setlist's
   //   setlist    the setlist page first, and a "Set 1", "Set 2", ... page
   //              before each set's sheets
   //   picks      only these rows, by their place in `rows`
-  function pdfMaker({ current, loadSheet, displayTitle, onError }) {
+  function pdfMaker({ current, loadSheet, titleOf }) {
+    const onError = text => window.UI.toast(text, true);
     // The last PDF made, and what it was made from (see snapshot()).
     let file = null;
     let fileSnapshot = null;
@@ -121,7 +61,7 @@
         const sheet = sheetOf.get(row);
         const page = original ? { sheet, semitones: 0, flats: false } : pageFor(row, sheet);
         const key = readKey(sheet.key) ? row.key : '';
-        sets[sets.length - 1].push({ title: displayTitle(sheet), key: key || String(sheet.key || '').trim(), amount: amountLabel(page.semitones) });
+        sets[sets.length - 1].push({ title: titleOf(row), key: key || String(sheet.key || '').trim(), amount: amountLabel(page.semitones) });
         // Numbered like the setlist page, which skips empty sets.
         if (withSetlist) page.set = sets.filter(set => set.length).length;
         pages.push(page);
@@ -189,17 +129,6 @@
     };
   }
 
-  function download(file) {
-    const url = URL.createObjectURL(file);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = file.name;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 60000);
-  }
-
   // Opens and closes a button's menu: on the button, a click outside `wrap`
   // and Esc. Returns a function that closes it.
   function wireMenu(btn, list, wrap) {
@@ -217,9 +146,9 @@
   /* ---------- The setlist page's Lead sheets menu ---------- */
   // The James Band intern app's: original keys, the setlist's keys, those
   // after the setlist page and with a page before each set, or Custom: pick
-  // the songs, then either kind of keys. Needs ui.js, for the modals and errors.
+  // the songs, then either kind of keys.
   function wireLeadSheets(setlist) {
-    const pdfs = pdfMaker({ ...setlist, onError: text => window.UI.toast(text, true) });
+    const pdfs = pdfMaker(setlist);
     const MODES = {
       original: { original: true },
       transposed: {},
@@ -227,7 +156,7 @@
     };
     async function run(options) {
       const file = await pdfs.make(options);
-      if (file) download(file);
+      if (file) window.UI.download(file);
     }
 
     const btn = document.getElementById('leadsheets-btn');
@@ -279,8 +208,5 @@
     }));
   }
 
-  window.SetlistPdf = {
-    readKey, keyList, prefersFlats, semitonesTo, originalKey, amountLabel, rowKeyLabel,
-    danishDate, longDate, playableRows, pageFor, loadSheet, wireLeadSheets,
-  };
+  window.wireLeadSheets = wireLeadSheets;
 })();

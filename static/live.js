@@ -8,7 +8,8 @@
  */
 (async function () {
   const store = window.leadsheetStore;
-  const { readKey, playableRows, pageFor, loadSheet, longDate } = window.SetlistPdf;
+  const { readKey, semitonesBetween } = window.Keys;
+  const { loadSheets, sharedSheets, loadSheet, playableRows, pageFor, openSetlist, titleOf, dateLabel } = window.Setlists;
   const shared = window.SHARED_GIG || null;
   const nav = document.getElementById('live-songs');
   const songs = []; // { title, set, key, page, lyrics }, page and lyrics null when missing
@@ -39,17 +40,16 @@
     let setlist, sheetFor, load, lyricsFor;
     if (shared) {
       setlist = shared.setlist;
-      sheetFor = row => (row.source === 'local' ? shared.local : shared.archive)[row.id];
+      ({ sheetFor } = sharedSheets(shared));
       load = async row => sheetFor(row);
       lyricsFor = async row => shared.lyrics[`${row.source === 'local' ? 'local' : 'archive'}:${row.id}`];
     } else {
       const library = await Library.load();
-      const id = decodeURIComponent(location.hash.slice(1));
-      setlist = id ? await store.get('setlists', id) : null;
-      const archive = new Map(window.LIBRARY.archive.map(s => [s.id, s]));
-      const own = new Map((await store.list('sheets')).map(s => [s.id, s]));
-      sheetFor = row => (row.source === 'local' ? own : archive).get(row.id);
-      load = row => loadSheet(store, row, store.displayTitle(sheetFor(row)));
+      ({ setlist } = await openSetlist());
+      // The library has the user's own sheets, but a viewer's is the admin's.
+      ({ sheetFor } = await loadSheets(Library.readOnly ? null
+        : library.versions.concat(library.sheets.filter(s => s.source === 'local'))));
+      load = row => loadSheet(row, store.displayTitle(sheetFor(row)));
       lyricsFor = async row => {
         const source = row.source === 'local' ? 'local' : 'archive';
         const doc = Library.lyricsOfSheet(library, Object.assign({}, sheetFor(row), { source }));
@@ -79,7 +79,7 @@
         // In the key it's played in, with an arrow when that isn't the
         // lyrics' own.
         lyrics: lyrics ? Object.assign({}, lyrics, key
-          ? { key, semitones: Keys.semitonesBetween(lyrics.key, key) }
+          ? { key, semitones: semitonesBetween(lyrics.key, key) }
           : {}) : null,
       };
     })));
@@ -91,10 +91,10 @@
     sheetBox.appendChild(placeholder("This setlist can't be loaded."));
     return;
   }
-  const name = String(setlist.name || '').trim() || 'Untitled setlist';
+  const name = titleOf({ setlist, stored: true });
   document.title = `${name} · Live · leadsheets.dk`;
   document.getElementById('live-name').textContent = name;
-  document.getElementById('live-date').textContent = longDate(setlist.date);
+  document.getElementById('live-date').textContent = dateLabel(setlist.date);
   if (!shared) document.getElementById('live-back').href = `/setlist/view#${encodeURIComponent(setlist.id)}`;
 
   /* ---------- The sidebar ---------- */

@@ -10,8 +10,8 @@ How the code works (internals, contracts, landmines) is in `CLAUDE.md` and
 
 A **viewer** logs in there too, with the viewer password, and sees what the
 admin sees, read-only: the repertoire, the lyrics, the archive and the
-admin's versions in Practice mode (no Customize, versions at `/drafts/{id}`) and
-the Arrangements tab, where files can be opened and downloaded. Lead Sheets
+admin's versions in Practice mode (no Customize, versions at `/drafts/{id}`)
+and the Arrangements tab, where files can be opened and downloaded. Lead Sheets
 ends with the viewer's own sheets (in their browser, as for any visitor).
 Every write is the admin's alone.
 
@@ -49,10 +49,10 @@ which is only there when there are any.
     the setlist's key, after a page listing the songs without any.
     **Overview** and **Arrangements**, above the songs, switch between the
     list and cards with the songs' Arrangements files. Nothing outside the
-    setlist is served, and an unknown token gets a 404. **Turn off**
-    removes the link (as does deleting the setlist); **Create link** then
-    makes a new one; the old one stays off. Tokens live in
-    `DATA_DIR/shares.json` (`shares.py`). `/gig/` pages send `noindex` and
+    setlist is served, and a link that no longer works says "Link is
+    expired". **Turn off** removes the link (as does deleting the setlist);
+    **Create link** then makes a new one; the old one stays off. Tokens live
+    in `DATA_DIR/shares.json` (`shares.py`). `/gig/` pages send `noindex` and
     `no-referrer`.
 - **Lyrics** (`/lyrics`): an A4 page in two columns per song, with section
   headings and blue or red highlights. Saves by itself. On a phone they can
@@ -61,14 +61,16 @@ which is only there when there are any.
   **Import**. A song under **Missing** opens a new sheet for it. A sheet
   belongs to the song it was made for or added with (**Add from lead
   sheets**), or else to the one with the same title; lyrics work the same
-  way. Open one to transpose it, follow its links and print
-  it or save it as a PDF. **Customize** makes your own version of a sheet to
-  change as you like. If the original is deleted, its versions become
-  sheets of their own. To anyone but the admin and viewers, `/sheets/{id}` and `/sheets/{id}/json` return 404.
+  way. Open one to transpose it, follow its links and print it or save it as
+  a PDF. **Customize** makes your own version of a sheet to change as you
+  like. If the original is deleted, its versions become sheets of their own.
+  To anyone but the admin and viewers, `/sheets/{id}` and `/sheets/{id}/json`
+  return 404 (the "Link is expired" page in a browser).
 - **Arrangements** (`/arrangements`, admin; read-only for a viewer): sheet
   music for each repertoire song, and for the admin's sheets that belong to
-  none. A card holds named, collapsible folders (e.g. "MatRevy 26 - 0.5 op") of PDF and MuseScore
-  files, up to 15 MB each. Deleting a sheet deletes its arrangements.
+  none. A card holds named, collapsible folders (e.g. "MatRevy 26 - 0.5 op")
+  of PDF and MuseScore files, up to 15 MB each. Deleting a sheet deletes its
+  arrangements.
 - **Repertoire** (`/repertoire`): your songs with title, artist and key, and
   an icon for each thing a song has: lyrics (a paper), a lead sheet (a note)
   and arrangements (a clef). The icon opens it. Saves by itself.
@@ -76,8 +78,8 @@ which is only there when there are any.
   the table adds a row to type them in, and **Add from lead sheets** adds the
   songs of sheets you already have.
   Everything else hangs on the repertoire, so removing a song (**×**) also
-  deletes its lead sheet with your versions of it, its
-  lyrics and its arrangements. It asks twice first.
+  deletes its lead sheet with your versions of it, its lyrics and its
+  arrangements. It asks twice first.
 - **Making lead sheets** (from a song under **Missing**; the old `/new`
   redirects to Repertoire):
   - **Admin**: all sheets are in one place, the archive, from their first
@@ -95,20 +97,20 @@ which is only there when there are any.
 
 ### Your own things
 
-Everyone's own sheets (for the admin only versions made with Customize), setlists,
-repertoire and lyrics go through `static/user-store.js`, which has two backends with the same
-methods:
+Everyone's own sheets (for the admin only versions made with Customize),
+setlists, repertoire and lyrics go through `static/user-store.js`, which has
+two backends with the same methods:
 
 - **Admin:** on the server, as
   `DATA_DIR/users/admin/{sheets,setlists,repertoire,lyrics}/<id>.json`
   (`user_store.py`, served at `/me/<kind>/<id>`), so they're the same on
-  every device. The first visit after this change copies up whatever the
-  admin's browser held.
+  every device. The first visit after logging in copies up whatever that
+  browser held.
 - **Everyone else:** in their browser's localStorage, since they have no
-  accounts. These don't sync between devices, and
-  clearing site data deletes them. Safari also deletes them after 7 days of
-  use without a visit. **Export backup** and **Import** (on every tab) move them between browsers or restore them. Import merges by id,
-  and of two copies the newer one wins.
+  accounts. These don't sync between devices, and clearing site data deletes
+  them. Safari also deletes them after 7 days of use without a visit.
+  **Export backup** and **Import** move them between browsers or restore
+  them. Import merges by id, and of two copies the newer one wins.
 
 Every record has a random id and `updated_at`, so giving visitors accounts
 later means a folder per user and the same merge to upload their browsers.
@@ -130,10 +132,12 @@ band page does: it copies these files unchanged with its
   `fontBase` (the fonts' URL, ending in `/`).
 - `?mode=edit` opens Edit mode (when `canEdit`), `?key=E` opens it
   transposed.
-Sheets are stored as `DATA_DIR/leadsheets/<id>.json`.
-Their arrangements are in `DATA_DIR/arrangements/<id>/`: an `index.json` of
-folders and files, and the files themselves. The ids match the
-James Band intern app's.
+
+### Where the archive is
+
+Sheets are stored as `DATA_DIR/leadsheets/<id>.json`. Their arrangements are
+in `DATA_DIR/arrangements/<id>/`: an `index.json` of folders and files, and
+the files themselves. The ids match the James Band intern app's.
 
 ## Environment
 

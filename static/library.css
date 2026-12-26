@@ -1,16 +1,13 @@
-/* The library: the Repertoire, Lyrics and Arrangements pages, the Lead Sheets
- * page's sections, a setlist's page, the lyrics editor and live mode. Mostly
- * ported from the James Band intern app's style.css.
- *
- * Apart from style.css, which MatRevy also copies along with the lead sheet
- * editor. Loaded after it, on every page.
+/* The site's own pages: everything but the lead sheet editor and the base it
+ * shares with them (style.css, which MatRevy also copies). Mostly ported from
+ * the James Band intern app's style.css. Loaded after style.css, on every
+ * page.
  */
 
 /* James Band's names for what style.css writes out. */
 :root {
   /* Small corners: text fields and compact buttons. */
   --radius-sm: 6px;
-  --radius-pill: 100px;
   /* Near-black: text on a filled accent button, and the toast. */
   --ink: #12130f;
   /* Hairlines on the dark ground, faintest to strongest: table rows, boxes
@@ -23,7 +20,982 @@
   --shadow: 0 10px 40px rgba(0,0,0,0.5);
 }
 
-/* ---------- Sections and cards ---------- */
+/* ---------- Fonts ---------- */
+/* Google's own files, served from here so a page needs no other site to show
+   its text. The browser only fetches the ones with characters the page uses.
+   Fonts are cached for good (app.py): one that changes gets a new name. */
+@font-face {
+  font-family: 'Bebas Neue';
+  font-weight: 400;
+  font-display: swap;
+  src: url('fonts/BebasNeue-latin-ext-v16.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Bebas Neue';
+  font-weight: 400;
+  font-display: swap;
+  src: url('fonts/BebasNeue-latin-v16.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Inter';
+  font-weight: 400 600;
+  font-display: swap;
+  src: url('fonts/Inter-latin-ext-v21.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Inter';
+  font-weight: 400 600;
+  font-display: swap;
+  src: url('fonts/Inter-latin-v21.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* ---------- Topbar and tabs ---------- */
+.topbar__account {
+  margin-left: auto;
+  flex-direction: row;
+  align-items: center;
+  gap: 0.75rem;
+}
+.topbar__role {
+  color: var(--text-dim);
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+.topbar__account button { padding: 0.3rem 0.8rem; font-size: 0.7rem; }
+
+.main-nav {
+  padding: 2rem 1.5rem 0;
+}
+
+.main-nav + .container {
+  padding-top: 0;
+}
+
+.page-tabs {
+  display: flex;
+  margin-bottom: 1.5rem;
+  border-bottom: 1px solid rgba(255,255,255,0.1);
+}
+
+.page-tabs__tab {
+  flex: 1 1 20%;
+  padding: 0.75rem 0.5rem;
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 1.3rem;
+  letter-spacing: 0.04em;
+  text-align: center;
+  color: var(--text-dim);
+  text-decoration: none;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  transition: color 0.2s ease;
+}
+
+.page-tabs__tab:hover { color: var(--text); }
+
+.page-tabs__tab.is-active {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .main-nav { view-transition-name: main-nav; }
+}
+@media print {
+  .main-nav { display: none !important; }
+}
+
+.back-link {
+  display: inline-block;
+  margin-top: 1rem;
+  color: var(--text-dim);
+  text-decoration: none;
+  font-size: 0.9rem;
+}
+.back-link:hover { color: var(--text); }
+
+/* The card pages: room to scroll past the last card. */
+@media (min-width: 701px) {
+  .container--cards { padding-bottom: 300px; }
+}
+
+/* ---------- Toolbars, buttons and fields ---------- */
+.setlists-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  /* The h1's own top margin (0.67em of its size), which here wouldn't
+     collapse into the tabs' margin above. */
+  margin-top: calc(0.67 * clamp(1.8rem, 5vw, 2.4rem));
+}
+.setlists-toolbar h1 { margin-top: 0; }
+.leadsheets-toolbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+/* Title left, search centred, actions right. */
+.leadsheets-toolbar {
+  display: grid;
+  grid-template-columns: 1fr minmax(0, 360px) 1fr;
+}
+.leadsheets-toolbar .leadsheets-toolbar-actions { grid-column: 3; justify-self: end; }
+
+/* "input" so its corners win over the round ones of input[type="search"]. */
+input.leadsheets-search {
+  grid-column: 2;
+  width: 100%;
+  box-sizing: border-box;
+  border-radius: 6px;
+}
+
+@media (max-width: 600px) {
+  .leadsheets-toolbar { grid-template-columns: 1fr auto; }
+  input.leadsheets-search { grid-column: 1 / -1; grid-row: 2; }
+  .leadsheets-toolbar .leadsheets-toolbar-actions { grid-column: 2; }
+}
+
+.add-row-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  margin: 0.75rem auto 0;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid var(--accent);
+  background: transparent;
+  color: var(--text);
+  font-size: 0;
+  text-decoration: none;
+  cursor: pointer;
+  position: relative;
+  --plus: 14px;
+}
+/* The plus is drawn, not typed: a font's "+" sits off the circle's centre. */
+.add-row-btn::before,
+.add-row-btn::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: var(--plus);
+  height: 2px;
+  background: currentColor;
+  transform: translate(-50%, -50%);
+}
+.add-row-btn::after { transform: translate(-50%, -50%) rotate(90deg); }
+
+.add-row-btn:hover { background: var(--accent); color: #12130f; }
+/* In a page toolbar (Gigs, Lead Sheets) rather than centred under a list. */
+.add-row-btn--inline { margin: 0; flex-shrink: 0; }
+
+.button-link {
+  display: inline-block;
+  border-radius: 6px;
+  padding: 0.6rem 1.4rem;
+  border: 2px solid var(--accent);
+  color: var(--text);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  font-size: 0.85rem;
+  text-decoration: none;
+  transition: background 0.2s ease, color 0.2s ease;
+  white-space: nowrap;
+}
+
+.button-link:hover { background: var(--accent); color: #12130f; }
+.button-link.btn-small { padding: 0.35rem 0.9rem; font-size: 0.72rem; }
+.button-link[hidden] { display: none; }
+
+.form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.75rem;
+  align-items: center;
+  margin-top: 1.5rem;
+}
+
+.form-actions button.danger { align-self: center; }
+
+textarea {
+  background: var(--surface-alt);
+  border: 1px solid rgba(255,255,255,0.15);
+  color: var(--text);
+  border-radius: var(--radius);
+  padding: 0.6rem 0.9rem;
+  font-size: 0.95rem;
+  font-family: inherit;
+  resize: vertical;
+}
+
+textarea:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+/* ---------- Cards ---------- */
+.setlist-section + .setlist-section { margin-top: 2rem; }
+
+.setlist-section h2 {
+  margin: 0;
+  font-family: 'Bebas Neue', sans-serif;
+  letter-spacing: 0.05em;
+  font-size: 1.3rem;
+  color: var(--accent-2);
+}
+
+.setlist-cards {
+  list-style: none;
+  margin: 1.5rem 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 0.75rem;
+}
+
+.setlist-card {
+  display: block;
+  background: var(--surface);
+  border: 1px solid rgba(255,255,255,0.08);
+  border-radius: var(--radius);
+  padding: 1rem 1.25rem;
+  color: var(--text);
+  text-decoration: none;
+  transition: border-color 0.2s ease;
+}
+
+.setlist-card:hover { border-color: var(--accent-2); }
+
+.setlist-card__header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.75rem;
+  font-family: 'Bebas Neue', sans-serif;
+  letter-spacing: 0.03em;
+}
+
+.setlist-card__date { color: var(--accent-2); white-space: nowrap; }
+.setlist-card__venue { font-size: 1.1rem; text-align: right; }
+.setlist-card.leadsheet-card[hidden] { display: none; }
+
+.leadsheet-card {
+  position: relative;
+  /* The padding lives on the link instead, so the whole card is clickable. */
+  padding: 0;
+}
+
+.leadsheet-card__link {
+  display: block;
+  height: 100%;
+  padding: 1rem 1.25rem;
+  color: inherit;
+  text-decoration: none;
+}
+
+.leadsheet-card__artist {
+  margin-top: 0.15rem;
+  font-size: 0.85rem;
+  color: var(--text-dim);
+}
+
+.setlist-card__songs { margin: 0.5rem 0 0; }
+/* A setlist card with a share link. */
+.setlist-card__shared { margin-left: 0.4rem; font-size: 0.7rem; color: var(--accent-2); }
+
+/* A version says what it's a version of, beside the back link. */
+.draft-based-on { margin-left: 0.5rem; font-size: 0.85rem; }
+
+/* ---------- Boxes ---------- */
+.top-box {
+  flex: 1;
+  min-width: 0;
+  height: 440px;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border: 1px solid rgba(255,255,255,0.08);
+  border-radius: var(--radius);
+  padding: 1rem;
+}
+
+.top-box h2 {
+  margin: 0 0 0.75rem;
+  font-size: 1rem;
+}
+
+.top-box__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.top-box__header h2 { margin: 0; }
+
+input.top-box__search {
+  width: 130px;
+  padding: 0.3rem 0.75rem;
+  font-size: 0.8rem;
+  border-radius: 6px;
+}
+
+/* Under the page, or below Choose songs in the setlist editor. */
+.top-box.top-box--backup { flex: none; height: auto; }
+.top-box--backup h2 { margin-bottom: 0.4rem; }
+.top-box--backup p { margin: 0 0 0.75rem; font-size: 0.82rem; }
+.backup-actions { display: flex; gap: 0.5rem; }
+.container--cards .top-box--backup { margin-top: 2.5rem; max-width: 520px; }
+
+/* ---------- Tables: the repertoire and the setlist editor ---------- */
+table.repertoire,
+table.setlist-table {
+  border-collapse: collapse;
+  table-layout: fixed;
+  width: 100%;
+  font-size: 0.9rem;
+}
+
+table.repertoire th,
+table.setlist-table th {
+  text-align: left;
+  color: var(--accent-2);
+  font-family: 'Bebas Neue', sans-serif;
+  letter-spacing: 0.04em;
+  font-size: 1.05rem;
+  padding: 0.6rem 0.7rem;
+  background: var(--surface);
+  border-bottom: 2px solid rgba(255,255,255,0.15);
+  white-space: nowrap;
+}
+
+table.repertoire td,
+table.setlist-table td {
+  padding: 0.25rem 0.35rem;
+  border-bottom: 1px solid rgba(255,255,255,0.06);
+}
+
+table.repertoire tr:nth-child(even) td,
+table.setlist-table tbody tr:nth-child(even) td { background: rgba(255,255,255,0.02); }
+
+table.repertoire input[type="text"],
+table.repertoire select,
+table.setlist-table select {
+  width: 100%;
+  min-width: 0;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  color: var(--text);
+  padding: 0.35rem 0.5rem;
+  font-size: 0.88rem;
+  font-family: inherit;
+}
+
+table.repertoire input[type="text"]:hover,
+table.repertoire select:hover,
+table.setlist-table select:hover {
+  border-color: rgba(255,255,255,0.15);
+  background: var(--surface-alt);
+}
+
+table.repertoire input[type="text"]:focus,
+table.repertoire select:focus,
+table.setlist-table select:focus {
+  outline: none;
+  border-color: var(--accent);
+  background: var(--surface-alt);
+}
+
+table.repertoire select option,
+table.setlist-table select option { background: var(--surface); color: var(--text); }
+
+/* ---------- Login ---------- */
+.login-wrap {
+  display: flex;
+  min-height: 70vh;
+  align-items: center;
+  justify-content: center;
+}
+
+.login-card {
+  background: var(--surface);
+  border: 1px solid rgba(255,255,255,0.08);
+  border-radius: var(--radius);
+  padding: 2rem;
+  width: 280px;
+  text-align: center;
+}
+
+.login-card h1 { margin-top: 0; font-size: 1.6rem; }
+.login-card form { gap: 0.75rem; }
+.login-card input { border-radius: 6px; }
+
+/* ---------- A dead link (not_found.html) ---------- */
+.not-found {
+  display: flex;
+  min-height: 60vh;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+/* ---------- Date picker ---------- */
+.date-picker { position: relative; }
+
+.date-picker__trigger {
+  width: 100%;
+  text-align: left;
+  background: var(--surface-alt);
+  border: 1px solid rgba(255,255,255,0.15);
+  color: var(--text);
+  border-radius: 6px;
+  padding: 0.5rem 0.9rem;
+  font-size: 0.95rem;
+  font-family: inherit;
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+.date-picker__trigger:hover { background: var(--surface-alt); color: var(--text); }
+.date-picker.open .date-picker__trigger,
+.date-picker__trigger:focus { outline: none; border-color: var(--accent); }
+
+.date-picker__panel {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 0.5rem);
+  left: 0;
+  width: 280px;
+  background: var(--surface);
+  border: 1px solid rgba(255,255,255,0.12);
+  border-radius: var(--radius);
+  padding: 1rem;
+  box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+}
+
+.date-picker__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.75rem;
+}
+
+.date-picker__month {
+  font-family: 'Bebas Neue', sans-serif;
+  letter-spacing: 0.04em;
+  font-size: 1.1rem;
+  color: var(--text);
+}
+
+.date-picker__nav {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 6px;
+  border: 2px solid var(--accent);
+  background: transparent;
+  color: var(--text);
+  font-size: 1rem;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.date-picker__nav:hover { background: var(--accent); color: #12130f; }
+
+.date-picker__weekdays,
+.date-picker__grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+  text-align: center;
+}
+
+.date-picker__weekdays span {
+  font-size: 0.7rem;
+  color: var(--text-dim);
+  padding: 0.25rem 0;
+}
+
+.date-picker__day {
+  border: 1px solid transparent;
+  border-radius: 50%;
+  background: none;
+  color: var(--text);
+  font-family: inherit;
+  font-size: 0.85rem;
+  text-transform: none;
+  letter-spacing: normal;
+  padding: 0.4rem 0;
+  aspect-ratio: 1;
+}
+
+.date-picker__day:hover { background: var(--surface-alt); border-color: rgba(255,255,255,0.15); }
+.date-picker__day.is-today { color: var(--accent-2); }
+.date-picker__day.is-selected { border-color: var(--accent-2); background: var(--accent-2-soft); }
+
+.date-picker__clear { width: 100%; margin-top: 0.75rem; }
+
+/* ---------- Arrangements ---------- */
+.arr-hint { margin: 0.25rem 0 0.5rem; }
+/* Three to a row; an open card grows downward in place, like MatRevy's. */
+.arr-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; }
+.setlist-card.arr-card { padding: 0; }
+.setlist-card.arr-card[hidden] { display: none; }
+.arr-card--open { border-color: rgba(79,215,209,0.4); }
+
+/* Card and folder heads are plain rows, not the app's outlined buttons. */
+.arr-card__head,
+.arr-folder__toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  text-transform: none;
+  letter-spacing: normal;
+  text-align: left;
+  font-size: 1rem;
+}
+.arr-card__head { padding: 1rem 1.25rem; }
+.arr-card__head:hover,
+.arr-folder__toggle:hover { background: none; color: inherit; }
+.arr-card__head:hover .setlist-card__header,
+.arr-folder__toggle:hover .arr-folder__name { color: var(--accent-2); }
+.arr-card__titles { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.arr-card__titles .leadsheet-card__artist { margin-top: 0; }
+.arr-card__titles .setlist-card__header { display: block; }
+.arr-ellipsis { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.arr-chevron { color: var(--text-dim); width: 0.8rem; flex-shrink: 0; }
+.arr-count { color: var(--text-dim); font-size: 0.78rem; white-space: nowrap; }
+
+.arr-card__body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0 1.25rem 1.1rem;
+}
+
+.arr-file {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 2rem;
+  padding: 0.2rem 0;
+  border-top: 1px solid rgba(255,255,255,0.06);
+}
+
+/* PDF / MSC / Chart badges. */
+.arr-kind {
+  flex-shrink: 0;
+  min-width: 2.6rem;
+  padding: 0.05rem 0.35rem;
+  border-radius: 4px;
+  font-size: 0.66rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-align: center;
+  color: #12130f;
+}
+.arr-kind--pdf { background: var(--text-dim); }
+.arr-kind--msc { background: var(--accent); }
+
+.arr-folder {
+  border: 1px solid rgba(255,255,255,0.1);
+  border-radius: 6px;
+  transition: border-color 0.15s, background 0.15s;
+}
+.arr-folder--open { background: rgba(255,255,255,0.025); }
+.arr-folder.arr-dragover { border-color: var(--accent-2); background: rgba(79,215,209,0.08); }
+.arr-folder__head { display: flex; align-items: center; padding-right: 0.4rem; }
+.arr-folder__toggle { padding: 0.5rem 0.75rem; flex: 1; min-width: 0; }
+.arr-folder__name { flex: 1; min-width: 0; overflow-wrap: anywhere; font-weight: 600; font-size: 0.92rem; }
+.arr-folder__body { padding: 0 0.6rem 0.6rem 1.4rem; }
+.arr-folder__empty { margin: 0 0 0.4rem; }
+.arr-file__name { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 0.9rem; color: var(--text); }
+a.arr-file__open { text-decoration: none; }
+a.arr-file__open:hover { color: var(--accent-2); text-decoration: underline; }
+
+.arr-actions { display: flex; gap: 0.15rem; flex-shrink: 0; }
+.arr-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.9rem;
+  height: 1.9rem;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: none;
+  color: var(--text-dim);
+  font-size: 1rem;
+  line-height: 1;
+  text-decoration: none;
+  text-transform: none;
+  letter-spacing: normal;
+}
+.arr-icon-btn:hover { background: var(--surface-alt); color: var(--text); border-color: rgba(255,255,255,0.15); }
+.arr-icon-btn--danger:hover { color: var(--accent); border-color: var(--accent); }
+
+/* Round "+" buttons centred under the folders (new folder) and under a
+   folder's files (upload). */
+.arr-upload-bar { display: flex; flex-direction: column; align-items: center; gap: 0.3rem; margin-top: 0.4rem; }
+.add-row-btn.arr-add { margin: 0.25rem auto 0; }
+.add-row-btn.arr-add--small { width: 28px; height: 28px; --plus: 11px; margin: 0; }
+
+/* The modal: questions centred, form fields full width. */
+.modal-box.arr-modal--form { max-width: 440px; }
+.arr-modal-field { display: flex; flex-direction: column; gap: 0.3rem; }
+.modal-box .arr-modal-field { margin-bottom: 0.9rem; }
+.arr-upload-item { display: flex; align-items: center; gap: 0.5rem; font-size: 0.8rem; color: var(--text-dim); }
+.arr-upload-item__file { overflow-wrap: anywhere; }
+.modal-box p.arr-modal-error { color: var(--accent); font-weight: 400; font-size: 0.85rem; margin: -0.3rem 0 1rem; }
+
+@media (max-width: 800px) { .arr-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) {
+  .arr-cards { grid-template-columns: minmax(0, 1fr); }
+  .arr-folder__body { padding-left: 0.75rem; }
+}
+
+/* ---------- Setlist editor ---------- */
+/* Choose songs on the left third, the setlist on the right two thirds. */
+.setlist-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: 1.25rem;
+  align-items: start;
+  margin-top: 1.5rem;
+}
+.setlist-layout__side {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  position: sticky;
+  top: 1rem;
+}
+/* Short enough that the Backup box under it still fits on screen. */
+.top-box--picker { flex: none; height: clamp(280px, calc(100vh - 21rem), 640px); }
+@media (max-width: 900px) {
+  .setlist-layout { grid-template-columns: minmax(0, 1fr); }
+  .setlist-layout__side { position: static; }
+  .top-box--picker { height: 320px; }
+}
+
+.pick-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.pick-list li {
+  padding: 0.4rem 0.6rem;
+  margin-bottom: 0.3rem;
+  background: var(--surface-alt);
+  border: 1px solid rgba(255,255,255,0.08);
+  border-radius: 6px;
+  font-size: 0.85rem;
+}
+
+#sheet-pick-list li { cursor: pointer; transition: border-color 0.15s, background 0.15s; }
+#sheet-pick-list li:hover { border-color: var(--accent-2); }
+/* The song the search field's Tab / arrow keys are on. */
+#sheet-pick-list li.is-active { border-color: var(--accent); background: rgba(255,90,78,0.1); }
+#sheet-pick-list li.is-selected {
+  border-color: var(--accent-2);
+  background: rgba(79,215,209,0.12);
+  cursor: default;
+}
+.pick-list__artist { color: var(--text-dim); margin-left: 0.4rem; font-size: 0.78rem; }
+/* A version, right under its song. */
+#sheet-pick-list li.pick-list__version { margin-left: 1.2rem; }
+/* A song with versions: opens to show them. */
+.pick-list__toggle { display: inline-block; width: 0.9rem; color: var(--text-dim); }
+#sheet-pick-list li.pick-list__group {
+  background: none;
+  border: none;
+  padding: 0.5rem 0.1rem 0.15rem;
+  cursor: default;
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-dim);
+}
+.mine-tag { margin-left: 0.4rem; font-size: 0.7rem; color: var(--accent-2); }
+
+.setlist-wrap {
+  overflow-x: auto;
+  margin-top: 1.5rem;
+  border: 1px solid rgba(255,255,255,0.08);
+  border-radius: var(--radius);
+}
+
+table.setlist-table th:nth-child(1), table.setlist-table td:nth-child(1) { width: 20px; }
+/* Title and Artist a third each of what's left after the handle and the
+   delete button, Key and Transposed a sixth each. */
+table.setlist-table th:nth-child(2), table.setlist-table td:nth-child(2),
+table.setlist-table th:nth-child(3), table.setlist-table td:nth-child(3) { width: 33.33%; }
+table.setlist-table th:nth-child(4), table.setlist-table td:nth-child(4),
+table.setlist-table th:nth-child(5), table.setlist-table td:nth-child(5) { width: 16.67%; }
+table.setlist-table th:nth-child(6), table.setlist-table td:nth-child(6) { width: 30px; }
+
+/* Headings start where the text below them does: the cells' 0.5rem, and
+   for Transposed the select's own border and padding on top of its cell's. */
+table.setlist-table th { padding-left: 0.5rem; padding-right: 0.5rem; }
+table.setlist-table th:nth-child(5) { padding-left: calc(0.35rem + 1px + 0.5rem); }
+table.setlist-table td.original-key-cell { padding: 0.25rem 0.5rem; color: var(--text-dim); }
+table.setlist-table td.artist-cell { padding: 0.25rem 0.5rem; color: var(--text-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+table.setlist-table td.title-cell { padding: 0.25rem 0.5rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+table.setlist-table select:disabled { color: var(--text-dim); cursor: default; }
+table.setlist-table select:disabled:hover { border-color: transparent; background: transparent; }
+
+table.setlist-table td.actions { white-space: nowrap; padding: 0.25rem 0.15rem; text-align: center; }
+
+table.setlist-table button.row-delete {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  font-size: 0.85rem;
+  line-height: 1;
+  border-radius: 6px;
+  border-color: var(--text-dim);
+  color: var(--text-dim);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+table.setlist-table button.row-delete:hover { background: var(--text-dim); color: #12130f; }
+
+table.setlist-table td.drag-handle {
+  cursor: grab;
+  text-align: center;
+  color: var(--text-dim);
+  user-select: none;
+  font-size: 0.7rem;
+  letter-spacing: -2px;
+  padding-left: 0.1rem;
+  padding-right: 0.1rem;
+}
+
+table.setlist-table td.drag-handle:active { cursor: grabbing; }
+
+/* Drag-to-reorder */
+.drag-image {
+  position: fixed;
+  top: -999px;
+  left: -999px;
+  padding: 0.4rem 0.7rem;
+  background: var(--surface);
+  border: 1px solid rgba(255,255,255,0.15);
+  border-radius: 6px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+  box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+}
+
+table.setlist-table tbody tr > td {
+  box-shadow: inset 0 3px 0 0 transparent;
+  transition: box-shadow 0.15s;
+}
+
+table.setlist-table tbody tr.drop-target > td {
+  box-shadow: inset 0 3px 0 0 var(--accent);
+}
+
+.drop-tail td { height: 0.75rem; padding: 0; border-bottom: none; }
+
+/* Set-break (pause) marker */
+.setlist-break-source {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 0.9rem;
+  padding: 0.6rem 0.5rem;
+  cursor: grab;
+  user-select: none;
+}
+
+.setlist-break-source:active { cursor: grabbing; }
+
+.setlist-break-source__line {
+  flex: 1;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--break);
+  opacity: 0.55;
+  transition: opacity 0.15s;
+}
+
+.setlist-break-source:hover .setlist-break-source__line,
+.setlist-break-source:active .setlist-break-source__line { opacity: 1; }
+
+.setlist-break-source__label {
+  flex: none;
+  font-size: 0.78rem;
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+
+table.setlist-table tr.setlist-break-row > td {
+  padding: 0;
+  border-bottom: none;
+  height: 16px;
+}
+
+.setlist-break-cell {
+  position: relative;
+  cursor: grab;
+  padding: 0 0.6rem;
+}
+
+.setlist-break-row:active .setlist-break-cell { cursor: grabbing; }
+
+.setlist-break-cell__bar {
+  display: block;
+  height: 3px;
+  margin: 7px 0;
+  border-radius: 2px;
+  background: var(--break);
+}
+
+.setlist-break-cell__delete {
+  position: absolute;
+  top: 50%;
+  right: 0.5rem;
+  transform: translateY(-50%);
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border-radius: 6px;
+  border: 1px solid var(--break);
+  background: var(--surface);
+  color: var(--break);
+  font-size: 0.75rem;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+table.setlist-table tr.setlist-break-row:hover .setlist-break-cell__delete { opacity: 1; }
+
+/* Delete alone, centred under the setlist. */
+.setlist-actions { justify-content: center; }
+.setlist-actions button { width: 8.5rem; justify-content: center; text-align: center; }
+
+/* ---------- Setlist page: the PDF and the share link ---------- */
+.progress {
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255,255,255,0.1);
+  overflow: hidden;
+}
+.progress__bar {
+  height: 100%;
+  width: 0;
+  background: var(--accent);
+  transition: width 0.2s ease;
+}
+
+/* The sheet is drawn here, off screen, for the PDF. Not display:none or
+   visibility:hidden -- the capture copies each element's computed style. */
+.bundle-render {
+  position: fixed;
+  left: -20000px;
+  top: 0;
+  width: 1400px;
+  pointer-events: none;
+}
+
+/* The link and Copy on one row; Turn off (or Create link) centred below, and
+   in its place the question when Turn off asks first. */
+.share-box { position: relative; max-width: 460px; }
+.share-box__confirm { flex-direction: column; align-items: center; gap: 0.75rem; }
+.share-box p.share-box__ask { margin: 0; font-size: 0.9rem; font-weight: 600; text-align: center; }
+.share-box__confirm-buttons { display: flex; gap: 0.5rem; }
+.share-box__confirm-buttons button { width: 7rem; text-align: center; }
+/* × in the top right corner closes it. */
+.share-box__close {
+  position: absolute;
+  top: 0.6rem;
+  right: 0.6rem;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  font-size: 1.4rem;
+  line-height: 1;
+  color: var(--text-dim);
+}
+.share-box__close:hover { background: var(--surface-alt); color: var(--text); }
+.share-box [hidden] { display: none !important; }
+.share-box p.share-box__title { margin: 0 0 0.4rem; font-weight: 600; font-size: 1.05rem; }
+.share-box p.share-box__note { margin: 0 0 1.1rem; font-size: 0.85rem; color: var(--text-dim); line-height: 1.45; }
+.share-box__link { display: flex; gap: 0.5rem; }
+.share-box__link input {
+  flex: 1;
+  min-width: 0;
+  box-sizing: border-box;
+  height: 2.2rem;
+  border-radius: 6px;
+  font-size: 0.82rem;
+  color: var(--text-dim);
+}
+.share-box__link button { flex: none; height: 2.2rem; min-width: 5.5rem; }
+.share-box p.share-box__status { margin: 0.5rem 0 0; font-size: 0.8rem; color: var(--text-dim); }
+.share-box p.share-box__status--error { color: var(--accent); }
+.share-box__actions {
+  display: flex;
+  justify-content: center;
+  gap: 0.5rem;
+  margin-top: 1.25rem;
+  padding-top: 1rem;
+  border-top: 1px solid rgba(255,255,255,0.08);
+}
+
+/* ---------- Phones ---------- */
+@media (max-width: 700px) {
+  .main-nav { padding: 1rem 1rem 0; }
+  /* Five tabs don't fit at the desktop size: shrink them, and let the strip
+     scroll sideways rather than widen the page if they still don't. */
+  .page-tabs { overflow-x: auto; scrollbar-width: none; margin-bottom: 1rem; }
+  .page-tabs::-webkit-scrollbar { display: none; }
+  .page-tabs__tab { flex: 1 0 auto; font-size: 1.05rem; padding: 0.6rem 0.5rem; }
+
+  .setlists-toolbar { margin-top: 0.4rem; gap: 0.5rem; }
+  .setlists-toolbar, .repertoire-toolbar, .leadsheets-toolbar-actions { flex-wrap: wrap; }
+  .button-link { font-size: 0.72rem; letter-spacing: 0.03em; padding: 0.45rem 0.9rem; }
+
+  /* The setlist editor's table scrolls sideways inside its frame rather
+     than squeezing every column to fit. */
+  table.setlist-table { min-width: 560px; }
+  .top-box__search { flex: 1; min-width: 0; }
+  .date-picker__panel { width: min(280px, calc(100vw - 2rem)); }
+}
+
+/* ---------- Library sections ---------- */
 .library-section { margin-top: 2rem; }
 .library-section:first-child { margin-top: 1rem; }
 .library-section[hidden], .library-card[hidden] { display: none; }
@@ -46,25 +1018,63 @@
 }
 
 /* ---------- Repertoire ---------- */
+.repertoire-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.toolbar-right {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.repertoire-wrap {
+  overflow-x: auto;
+  overflow-y: hidden;
+  margin-top: 0.75rem;
+  border: 1px solid rgba(255,255,255,0.08);
+  border-radius: var(--radius);
+}
+
+table.repertoire th.sortable { cursor: pointer; user-select: none; }
+table.repertoire th.sortable:hover { color: var(--text); }
+table.repertoire .sort-arrow { font-size: 0.75rem; color: var(--text-dim); }
+
+/* No dropdown arrows in the repertoire -- they clutter the table. */
+table.repertoire select { appearance: none; -webkit-appearance: none; cursor: pointer; }
+
+table.repertoire button.row-delete {
+  padding: 0.3rem 0.6rem;
+  font-size: 0.72rem;
+  border-color: var(--text-dim);
+  color: var(--text-dim);
+}
+
+table.repertoire button.row-delete:hover {
+  background: var(--text-dim);
+  color: #12130f;
+}
+
 /* Title, artist, key, what the song has (lyrics, sheet, and arrangements for
    those who have the tab), and the delete button. */
-table.repertoire--songs th:nth-child(1), table.repertoire--songs td:nth-child(1) { width: 32%; }
-table.repertoire--songs th:nth-child(2), table.repertoire--songs td:nth-child(2) { width: 28%; }
+table.repertoire th:nth-child(1), table.repertoire td:nth-child(1) { width: 32%; }
+table.repertoire th:nth-child(2), table.repertoire td:nth-child(2) { width: 28%; }
 /* The key and the icons share the rest. */
-table.repertoire--songs th:nth-child(n+3), table.repertoire--songs td:nth-child(n+3) { width: auto; }
-table.repertoire--songs th:last-child:not(.has-cell), table.repertoire--songs td.actions { width: 60px; }
-table.repertoire--songs input[type="text"], table.repertoire--songs select { min-width: 0; }
-table.repertoire--songs .has-cell { text-align: center; padding-left: 0.2rem; padding-right: 0.2rem; }
+table.repertoire th:nth-child(n+3), table.repertoire td:nth-child(n+3) { width: auto; }
+table.repertoire th:last-child:not(.has-cell), table.repertoire td.actions { width: 60px; }
+table.repertoire .has-cell { text-align: center; padding-left: 0.2rem; padding-right: 0.2rem; }
 .has-link { display: block; width: 28px; height: 28px; margin: 0 auto; padding: 3px; border-radius: var(--radius-sm); color: var(--text); }
 .has-link:hover { color: var(--accent-2); background: var(--surface-alt); }
 .has-link svg { display: block; width: 22px; height: 22px; }
 .repertoire-wrap[hidden] { display: none; }
 /* On a phone it scrolls sideways, starting with whole titles. */
 @media (max-width: 700px) {
-  table.repertoire--songs { min-width: 590px; }
-  table.repertoire--songs th:nth-child(1), table.repertoire--songs td:nth-child(1) { width: auto; }
-  table.repertoire--songs th:nth-child(2), table.repertoire--songs td:nth-child(2) { width: 150px; }
-  table.repertoire--songs th:nth-child(n+3), table.repertoire--songs td:nth-child(n+3) { width: 58px; }
+  table.repertoire { min-width: 590px; }
+  table.repertoire th:nth-child(1), table.repertoire td:nth-child(1) { width: auto; }
+  table.repertoire th:nth-child(2), table.repertoire td:nth-child(2) { width: 150px; }
+  table.repertoire th:nth-child(n+3), table.repertoire td:nth-child(n+3) { width: 58px; }
   .repertoire-toolbar { margin-top: 0.75rem; }
 }
 /* A key taken from the song's lead sheet reads as plain text, not a dropdown. */
@@ -139,6 +1149,20 @@ table.repertoire input[readonly] { cursor: default; }
 }
 .pick-card__artist { display: block; color: var(--text-dim); font-size: 0.72rem; line-height: 1.25; }
 
+/* The new song: the modal hugs its narrow, squarer fields. */
+.modal-box--new-song { width: max-content; max-width: calc(100vw - 2rem); }
+.modal-box .new-song-field { align-items: center; }
+.modal-box .new-song-field input { width: 295px; max-width: 100%; border-radius: var(--radius); }
+.modal-box .new-song-field + .new-song-field { margin-top: -0.5rem; }
+/* Adding a song: Cancel and Add the same width, as in the confirmations. The
+   dialog's own margins space it, so not the gap every form has too. */
+#song-form { gap: 0; }
+#song-form .modal-actions button { width: 7rem; text-align: center; }
+#song-form #song-heading { margin-bottom: 0.9rem; }
+
+/* Removing a song: what it takes along, in the colour of the button. */
+.modal-box p.remove-warning { color: #ff9b92; }
+
 /* ---------- Toast ---------- */
 .toast {
   position: fixed;
@@ -147,9 +1171,15 @@ table.repertoire input[readonly] { cursor: default; }
   transform: translate(-50%, 10px);
   background: var(--ink);
   color: var(--text);
+  width: max-content;
+  max-width: min(560px, calc(100vw - 2rem));
   padding: 0.7rem 1.5rem;
-  border-radius: var(--radius-pill);
+  /* Round ends on one line; a longer message is a box. */
+  border-radius: 1.4rem;
   font-size: 0.9rem;
+  text-align: center;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
   box-shadow: 0 10px 30px rgba(0,0,0,0.5);
   opacity: 0;
   transition: opacity 0.2s ease, transform 0.2s ease;
@@ -165,19 +1195,9 @@ table.repertoire input[readonly] { cursor: default; }
 
 .toast--error { box-shadow: 0 10px 30px rgba(0,0,0,0.5), inset 0 0 0 1px var(--accent); color: var(--accent); }
 
-/* Adding a song: Cancel and Add the same width, as in the confirmations. The
-   dialog's own margins space it, so not the gap every form has too. */
-#song-form { gap: 0; }
-#song-form .modal-actions button { width: 7rem; text-align: center; }
-#song-form #song-heading { margin-bottom: 0.9rem; }
-
-/* Removing a song: what it takes along, in the colour of the button. */
-.modal-box p.remove-warning { color: #ff9b92; }
-
 /* ---------- A setlist's page (/setlist/view), a gig on James Band ---------- */
 /* This page and the editor (/setlist/edit) line up, so Edit and View are in
-   the same place: same heading height, columns (.setlist-layout in
-   style.css) and box around the songs. */
+   the same place: same heading height, columns (.setlist-layout) and box around the songs. */
 .gig-page h1 { margin: 0.5rem 0 0; }
 .setlist-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 1rem; margin-top: 0.5rem; }
 .setlist-head h1, .setlist-head p { margin: 0; }
@@ -200,7 +1220,6 @@ table.repertoire input[readonly] { cursor: default; }
 .gig-left > .save-status { min-height: 1.2rem; line-height: 1.2rem; }
 
 .gig-details-box { flex: none; height: auto; gap: 0.55rem; }
-.gig-details-box .date-picker__trigger { min-width: 0; }
 .gig-details-box input { border-radius: var(--radius-sm); font-family: inherit; }
 .gig-details-box textarea { height: 120px; border-radius: var(--radius-sm); }
 /* From a share link the details are only there to read. */
@@ -355,11 +1374,13 @@ table.gig-songs-table th:nth-child(n+3) { width: 16.67%; }
 }
 /* Four short columns fit a phone, so nothing scrolls sideways. */
 @media (max-width: 700px) {
-  .gig-songs-view { padding: 0.75rem; }
+  .gig-songs-view { padding: 0.75rem; overflow-x: auto; }
   .gig-songs-view .view-switch button { padding-inline: 0.4rem; }
-  table.gig-songs-table { min-width: 0; font-size: 0.85rem; }
+  table.gig-songs-table { font-size: 0.85rem; }
   .gig-songs-table th { padding: 0.4rem 0.3rem; font-size: 0.95rem; }
   .gig-songs-table td { padding: 0.4rem 0.3rem; }
+  /* "No key" may take two lines, so it doesn't push Transposed off the screen. */
+  .gig-songs-table td:nth-child(3) { white-space: normal; }
 }
 /* The smallest phones: the switch still fits beside "Setlist". */
 @media (max-width: 350px) {
@@ -391,7 +1412,6 @@ table.gig-songs-table th:nth-child(n+3) { width: 16.67%; }
 .live__venue { font-family: 'Bebas Neue', 'Inter', sans-serif; font-size: 1.5rem; letter-spacing: 0.03em; line-height: 1.1; }
 .live__date { font-size: 0.85rem; }
 .live__fullscreen { align-self: stretch; }
-/* Lead sheets | Lyrics, above Fullscreen. */
 .live__songs { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; margin: 0 -0.25rem; padding: 0 0.25rem; }
 .live__set {
   margin: 0.6rem 0 0.2rem;
@@ -425,6 +1445,7 @@ button.live__song.is-missing { color: var(--text-dim); }
 .live__song-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .live__song-key { font-size: 0.8rem; color: var(--text-dim); }
 .live__stage {
+  position: relative;
   min-width: 0;
   min-height: 0;
   padding: 12px;
@@ -456,7 +1477,6 @@ button.live__song.is-missing { color: var(--text-dim); }
   font-size: 1.2rem;
   text-align: center;
 }
-.live__stage { position: relative; }
 .live__bar, .live__tap { display: none; }
 
 /* Small screens and tablets (iPads too): just the sheet, under a bar whose
@@ -544,6 +1564,8 @@ button.live__song.is-missing { color: var(--text-dim); }
 .lyrics-tips li { margin-bottom: 0.25rem; }
 .lyrics-tips b { color: var(--text); font-weight: 600; }
 .lyrics-note { margin: 0.6rem 0 0; font-size: 0.85rem; }
+/* Under the page, like a lead sheet's. */
+.sheet-delete[hidden] { display: none; }
 
 /* One A4 page: the lead sheet's header, placed where it is on a lead sheet
    (28px from the top and sides), then the lyrics in two columns, the left
@@ -555,7 +1577,7 @@ button.live__song.is-missing { color: var(--text-dim); }
   padding: 30px 40px 40px;
   display: flex;
   flex-direction: column;
-  background: #fff;
+  background: #fbfaf6; /* a lead sheet's paper; white in print and PDFs, as there */
   color: #111;
   border-radius: 2px;
   box-shadow: var(--shadow);
@@ -675,7 +1697,8 @@ body.lyrics-viewer .lyrics-editor-layout { padding-bottom: 1rem; gap: 0.75rem; m
 /* Under the page, above Share: just the Links box, full width as on a
    lead sheet. */
 body.lyrics-viewer .lyrics-editor-layout > .editor-palette--left,
-body.lyrics-viewer .lyrics-tips { display: none; }
+body.lyrics-viewer .lyrics-tips,
+body.lyrics-viewer .sheet-delete { display: none; }
 body.lyrics-viewer .lyrics-side { max-width: none; }
 body.lyrics-viewer .practice-box { width: 100%; max-width: none; }
 body.lyrics-viewer .practice-box .practice-link { padding: 0.65rem 0.8rem; font-size: 0.95rem; }
@@ -712,7 +1735,7 @@ body.lyrics-viewer select.lyrics-key-select:disabled,
   /* Paper is white, margins included (the app's dark scheme would tint them). */
   :root { color-scheme: light; }
   html { background: #fff; }
-  .lyrics-sheet { max-width: none; height: 296mm; border-radius: 0; box-shadow: none; }
+  .lyrics-sheet { max-width: none; height: 296mm; border-radius: 0; box-shadow: none; background: #fff; }
   /* Longer lyrics flow over the pages, with the margins on the paper. */
   .lyrics-sheet.is-long { page: lyrics-long; height: auto; min-height: 0; padding: 0; }
   .lyrics-field:empty::before, .lyrics-body.is-empty::before { content: none; }

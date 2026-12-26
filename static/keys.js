@@ -1,4 +1,4 @@
-/* Song keys, the same helpers and fixed spellings as chords.py: a song's
+/* Song keys, the same helpers and fixed spellings as keys.py: a song's
  * key is one of 24, a lead sheet's is free text that readKey() makes sense
  * of. MatRevy's band page has copies of the lists (BAND_MAJOR_KEYS); keep
  * them in sync.
@@ -12,7 +12,7 @@
   const FLAT_MAJOR_ROOTS = [1, 3, 5, 8, 10]; // Db Eb F Ab Bb
 
   // { pc, minor } of a sheet's free-text key ("F# minor", "Hm"), or null.
-  // Mirrors chords.read_key.
+  // Mirrors keys.read_key.
   function readKey(text) {
     const m = /^\s*([A-Ha-h])([#b♯♭]?)\s*(m(?!aj)|min|-)?/i.exec(String(text || '').split('/')[0]);
     if (!m) return null;
@@ -63,7 +63,7 @@
   }
 
   window.Keys = {
-    KEYS, MAJOR_KEYS, MINOR_KEYS,
+    KEYS,
     readKey, keyList, keyName, prefersFlats, semitonesTo, semitonesBetween, makeKeySelect,
   };
 })();

@@ -29,7 +29,7 @@
   addEventListener('hashchange', () => location.reload());
   Library.reloadOnReturn();
 
-  const library = window.READ_ONLY ? { songs: [], lyrics: [], sheets: [], versions: [] } : await Library.load();
+  const library = Library.readOnly ? { songs: [], lyrics: [], sheets: [], versions: [] } : await Library.load();
   const wantedId = decodeURIComponent(location.hash.slice(1));
   let doc = window.LYRICS_DOC;
   let stored = !!doc; // false until the first save
@@ -44,7 +44,8 @@
   }
   if (!doc) {
     // The id is made up front, so a save sent while leaving can create it.
-    doc = { id: store.newId('lyrics') };
+    // It starts like a new lead sheet does.
+    doc = { id: store.newId('lyrics'), title: 'Title', artist: 'Artist' };
     const songId = new URLSearchParams(location.search).get('song');
     song = library.songs.find(s => s.id === songId) || null;
     if (song) Object.assign(doc, { title: song.title, artist: song.artist, key: Library.keyOf(library, song) });
@@ -568,13 +569,14 @@
       } catch (err) { UI.toast("Couldn't connect the song.", true); }
     },
     status: setStatus,
+    readOnly: Library.readOnly,
     delay: SAVE_DELAY,
     retry: store.onServer ? RETRY_DELAY : 0,
   });
 
   // The YouTube and Spotify links of the song's lead sheet.
   async function showLinks() {
-    const links = window.READ_ONLY ? window.LYRICS_LINKS : await Library.practiceLinks(library, song);
+    const links = Library.readOnly ? window.LYRICS_LINKS : await Library.practiceLinks(library, song);
     const holder = document.getElementById('lyrics-links');
     holder.querySelector('.practice-links').replaceChildren(...links.map(link => {
       const a = document.createElement('a');
@@ -631,11 +633,11 @@
     } catch (err) { return false; }
   })();
 
-  // A viewer's page (window.READ_ONLY) is locked the same way at any
+  // A viewer's page (Library.readOnly) is locked the same way at any
   // width, but keeps the computer layout above the phone breakpoint.
   function applyViewerMode() {
     const on = viewerMQ.matches;
-    const locked = on || !!window.READ_ONLY;
+    const locked = on || Library.readOnly;
     document.body.classList.toggle('lyrics-viewer', on);
     titleEl.contentEditable = locked ? 'false' : 'plaintext-only';
     artistEl.contentEditable = locked ? 'false' : 'plaintext-only';
@@ -718,11 +720,15 @@
   artistEl.textContent = doc.artist || '';
   syncKeyLabel();
   renderBlocks(doc.blocks || []);
-  deleteBtn.hidden = !stored || !!window.READ_ONLY;
+  deleteBtn.hidden = !stored || Library.readOnly;
   showLinks();
   updateTitle();
   applyViewerMode();
   layoutPages();
   saver.markSaved(JSON.stringify(payload()));
-  if (!doc.title && !viewerMQ.matches && !window.READ_ONLY) titleEl.focus();
+  // New lyrics of no song: the first thing typed replaces "Title".
+  if (!stored && !song && !viewerMQ.matches) {
+    titleEl.focus();
+    getSelection().selectAllChildren(titleEl);
+  }
 })();

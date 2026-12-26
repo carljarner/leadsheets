@@ -13,7 +13,8 @@
  *
  * Viewers keep them in this browser's localStorage. The admin keeps them on
  * the server (/me/<kind>/<id>, see user_store.py), so they're the same on
- * every device; base.html sets window.LEADSHEETS_SERVER_STORE for the admin.
+ * every device; base.html sets window.LEADSHEETS_SERVER_STORE for the admin,
+ * with the lists the page starts by reading, so it needn't fetch them.
  * Both backends have the same methods and every method returns a Promise,
  * so the pages don't care which one they get. Records carry a random id and
  * updated_at, which is all that merging (Import, or the admin's first visit
@@ -132,6 +133,10 @@
 
     return {
       async list(kind) { return listSync(kind); },
+      async all(kind) {
+        const k = kindOf(kind);
+        return listSync(kind).map(entry => read(k.prefix + entry.id)).filter(Boolean);
+      },
       async get(kind, id) { return read(kindOf(kind).prefix + id); },
       async save(kind, id, doc) {
         const now = new Date().toISOString();
@@ -155,19 +160,50 @@
       if (!resp.ok) throw new Error((await resp.text()) || `Server error ${resp.status}`);
       return resp;
     }
-    const putJson = (kind, doc, query, keepalive = false) => fetch(url(kind, doc.id, query), {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(doc),
-      keepalive,
-    }).then(check).then(r => r.json());
+    const getJson = async address => (await check(await fetch(address))).json();
+    function putJson(kind, doc, query, keepalive = false) {
+      noteChange();
+      return fetch(url(kind, doc.id, query), {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(doc),
+        keepalive,
+      }).then(check).then(r => r.json());
+    }
+
+    // The lists that came with the page ({ kind: docs }) answer the first
+    // read of their kind; after that it's the server's turn. A page asked
+    // for before this tab's last change was stored would have them as they
+    // were before it (a save sent while leaving a page reaches the server
+    // after the next page has been made), so then they aren't used at all.
+    const CHANGED_KEY = 'leadsheets:changed-at';
+    const TIME_TO_SAVE = 10000;
+    let withPage = Object.assign({}, window.LEADSHEETS_SERVER_STORE);
+    try {
+      const changedAt = Number(sessionStorage.getItem(CHANGED_KEY)) || 0;
+      if (changedAt > performance.timeOrigin - TIME_TO_SAVE) withPage = {};
+    } catch (err) { withPage = {}; }
+    function noteChange() {
+      withPage = {};
+      try { sessionStorage.setItem(CHANGED_KEY, Date.now()); } catch (err) { /* then it never trusts the page's */ }
+    }
+    function takeFromPage(kind) {
+      const docs = withPage[kind];
+      delete withPage[kind];
+      return docs;
+    }
 
     return {
       async list(kind) {
-        const docs = await (await check(await fetch(url(kind)))).json();
-        return docs.map(doc => summary(kind, doc));
+        return (takeFromPage(kind) || await getJson(url(kind))).map(doc => summary(kind, doc));
+      },
+      // Setlists have no long fields, so their list is already whole.
+      async all(kind) {
+        return (kind === 'setlists' && takeFromPage(kind)) || getJson(url(kind, '', '?whole=1'));
       },
       async get(kind, id) {
+        const setlists = kind === 'setlists' && takeFromPage(kind);
+        if (setlists) return setlists.find(doc => doc.id === id) || null;
         const resp = await fetch(url(kind, id));
         if (resp.status === 404) return null;
         return (await check(resp)).json();
@@ -175,6 +211,7 @@
       async save(kind, id, doc, { keepalive } = {}) { return putJson(kind, Object.assign({}, doc, { id }), '', keepalive); },
       async putAsIs(kind, doc) { return putJson(kind, doc, '?keep_times=1'); },
       async remove(kind, id) {
+        noteChange();
         const resp = await fetch(url(kind, id), { method: 'DELETE' });
         if (resp.status !== 404) await check(resp);
       },
@@ -190,8 +227,10 @@
   async function mergeInto(target, data) {
     let changed = 0;
     for (const kind of KIND_NAMES) {
+      const docs = Array.isArray(data[kind]) ? data[kind] : [];
+      if (!docs.length) continue;
       const have = new Map((await target.list(kind)).map(entry => [entry.id, entry]));
-      for (const doc of Array.isArray(data[kind]) ? data[kind] : []) {
+      for (const doc of docs) {
         if (!doc || typeof doc.id !== 'string' || !doc.id) continue;
         const existing = have.get(doc.id);
         if (existing && String(existing.updated_at || '') >= String(doc.updated_at || '')) continue;
@@ -204,10 +243,7 @@
 
   async function exportFrom(source) {
     const out = { app: 'leadsheets.dk', version: 2, exported_at: new Date().toISOString() };
-    for (const kind of KIND_NAMES) {
-      const docs = await Promise.all((await source.list(kind)).map(entry => source.get(kind, entry.id)));
-      out[kind] = docs.filter(Boolean);
-    }
+    for (const kind of KIND_NAMES) out[kind] = await source.all(kind);
     return out;
   }
 
@@ -226,8 +262,10 @@
   // Versions whose original is gone -- deleted from the archive, or one of
   // the user's own sheets deleted -- become sheets of their own. Stored with
   // their timestamps: it isn't an edit. Without archiveIds only the user's
-  // own originals are checked.
+  // own originals are checked. The server does this for the admin's
+  // (own_sheets.py).
   async function forgetLostOriginals(archiveIds) {
+    if (onServer) return;
     const inArchive = new Set(archiveIds || []);
     const sheets = await backend.list('sheets');
     const own = new Set(sheets.map(s => s.id));
@@ -249,7 +287,10 @@
     // True when the user's things are on the server, not in this browser.
     onServer,
 
+    // What there is of a kind: enough of each record to list it, newest first ...
     async list(kind) { await ready; return backend.list(kind); },
+    // ... or every record whole.
+    async all(kind) { await ready; return backend.all(kind); },
     async get(kind, id) { await ready; return backend.get(kind, id); },
 
     // Saves `doc` under `id`, stamping updated_at (and created_at the first
@@ -288,20 +329,14 @@
   };
 
   /* ---------- Backup buttons ---------- */
-  // Wires an Export and an Import button (Import opens a file picker).
-  // `onImported` runs after a successful import, e.g. to redraw a list.
-  store.wireBackupButtons = function (exportBtn, importBtn, onImported) {
+  // Of the pages that have them (_backup.html, for everyone but the admin;
+  // they load ui.js too). Import opens a file picker, and everything may have
+  // changed after it, so the page starts afresh.
+  function wireBackupButtons(exportBtn, importBtn) {
     exportBtn.addEventListener('click', async () => {
       const data = await store.exportAll();
       const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `leadsheets-backup-${new Date().toISOString().slice(0, 10)}.json`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 60000);
+      window.UI.download(blob, `leadsheets-backup-${new Date().toISOString().slice(0, 10)}.json`);
     });
 
     const picker = document.createElement('input');
@@ -316,13 +351,21 @@
       if (!file) return;
       try {
         const changed = await store.importAll(JSON.parse(await file.text()));
-        alert(changed ? `Imported ${changed} item${changed === 1 ? '' : 's'}.` : 'Everything in that backup is already here.');
-        if (onImported) onImported();
+        if (!changed) {
+          window.UI.toast('Everything in that backup is already here.');
+          return;
+        }
+        window.UI.toastNext(`Imported ${changed} item${changed === 1 ? '' : 's'}.`);
+        location.reload();
       } catch (err) {
-        alert(`Couldn't import that file: ${err && err.message ? err.message : err}`);
+        window.UI.toast(err && err.name === 'QuotaExceededError'
+          ? "Couldn't import all of it. This browser's storage is full."
+          : "Couldn't import that file. Is it a leadsheets.dk backup?", true);
       }
     });
-  };
+  }
+  const exportBtn = document.getElementById('backup-export');
+  if (exportBtn) wireBackupButtons(exportBtn, document.getElementById('backup-import'));
 
   window.leadsheetStore = store;
 })();

@@ -1,13 +1,18 @@
 {% extends "base.html" %}
 {% block title %}Lead sheet{% endblock %}
 {% block container_class %}container--full{% endblock %}
+{% block head %}
+{% include "_music_fonts.html" %}
+{# Not loaded until the sheet is, below. #}
+<link rel="preload" href="{{ static('leadsheet-editor.js') }}" as="script" />
+{% endblock %}
 {% block content %}
 <p class="no-print">
   <a class="back" href="{{ back.href }}">&larr; {{ back.label }}</a>
   <span id="draft-based-on" class="muted draft-based-on" hidden>&middot; Version of <a id="draft-based-on-link"></a></span>
 </p>
 <p id="draft-missing" class="muted" hidden>
-  {%- if request.session.get('role') == 'admin' -%}
+  {%- if role == 'admin' -%}
   This sheet doesn't exist (any more).
   {%- else -%}
   This sheet isn't saved in this browser. Your sheets live only in the browser they were made in (or one you've imported a backup into).
@@ -20,16 +25,16 @@
 {% endblock %}
 
 {% block scripts %}
-<script>window.LIBRARY = {{ library_json|safe }};</script>
-<script src="/static/user-store.js?v={{ static_version }}"></script>
-<script src="/static/keys.js?v={{ static_version }}"></script>
-<script src="/static/library.js?v={{ static_version }}"></script>
+<script>window.LIBRARY = {{ library|tojson }};</script>
+<script src="{{ static('user-store.js') }}"></script>
+<script src="{{ static('keys.js') }}"></script>
+<script src="{{ static('library.js') }}"></script>
 <script>
   // The sheet's id is in the URL's #fragment; the sheet is in the user's
   // store (static/user-store.js). #new opens a new sheet that isn't stored
   // until its first save, with ?song=<id> one for that repertoire song.
   // The editor reads these two globals once its script loads.
-  window.LEADSHEET_CONFIG = {{ config_json|safe }};
+  window.LEADSHEET_CONFIG = {{ config|tojson }};
   // Following a link to another of the user's sheets only changes the
   // #fragment, so load that sheet afresh. (Save rewrites #new with
   // replaceState, which fires no hashchange.)
@@ -80,7 +85,7 @@
       document.getElementById('draft-based-on').hidden = false;
     }
     const editorScript = document.createElement('script');
-    editorScript.src = '/static/leadsheet-editor.js?v={{ static_version }}';
+    editorScript.src = '{{ static('leadsheet-editor.js') }}';
     document.body.appendChild(editorScript);
 
     // A sheet made for a song is connected to it by its first save.

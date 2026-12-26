@@ -7,13 +7,12 @@ one replaces it, so the old link stops working. Kept apart from the setlist
 itself, which the editor rewrites whole on every save.
 """
 
-import json
 import re
 import secrets
 import threading
-from datetime import datetime, timezone
 
 import data_store
+from errors import NotFound
 
 TOKEN_RE = re.compile(r"[A-Za-z0-9_-]{16,64}")
 
@@ -25,17 +24,16 @@ def _path():
 
 
 def _read() -> dict:
-    path = _path()
-    return json.loads(path.read_text()) if path.exists() else {}
+    return data_store.load_json(_path(), {})
 
 
 def resolve(token: str) -> str:
-    """The setlist id a token opens; KeyError if it opens none."""
+    """The setlist id a token opens; NotFound if it opens none."""
     if not TOKEN_RE.fullmatch(token or ""):
-        raise KeyError(token)
+        raise NotFound(token)
     entry = _read().get(token)
     if not entry:
-        raise KeyError(token)
+        raise NotFound(token)
     return entry["setlist_id"]
 
 
@@ -52,7 +50,7 @@ def create(setlist_id: str) -> str:
     with _lock:
         shares = {t: e for t, e in _read().items() if e["setlist_id"] != setlist_id}
         token = secrets.token_urlsafe(16)
-        shares[token] = {"setlist_id": setlist_id, "created_at": datetime.now(timezone.utc).isoformat()}
+        shares[token] = {"setlist_id": setlist_id, "created_at": data_store.now()}
         data_store.save_json(_path(), shares)
     return token
 

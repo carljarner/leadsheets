@@ -1,10 +1,10 @@
 /* Draws lyrics (the blocks lyrics.py stores) as the A4 page the editor
  * shows: used by the editor itself (static/lyrics-editor.js) and, read
- * only, by the gig's live mode.
+ * only, by live mode.
  *
  *   blocks: [{type: 'section' | 'line' | 'break', runs: [{text, hl: 'blue' | 'red' | null}]}]
  *
- * A 'break' is where the right column starts (see style.css).
+ * A 'break' is where the right column starts (see library.css).
  */
 (function () {
   const HL_COLORS = { blue: 'rgb(201, 226, 255)', red: 'rgb(255, 205, 205)' };
@@ -35,7 +35,7 @@
     return el;
   }
 
-  // The key as a gig lead sheet writes it: "Key: F", or transposed
+  // The key as a lead sheet writes it: "Key: F", or transposed
   // "Key: F (0.5 ↑)" -- how far from the lyrics' own key, in whole tones.
   function keyLabel(key, semitones) {
     if (!key) return '';
@@ -44,8 +44,7 @@
   }
 
   // A read-only page: the same header and two-column body as the editor's.
-  // For a gig, the header is a lead sheet's: `singer` top left, and the key
-  // with `semitones` as an arrow.
+  // In a setlist the key can have moved: by `semitones`, shown as an arrow.
   function sheet(doc) {
     const article = document.createElement('article');
     article.className = 'lyrics-sheet';
@@ -55,7 +54,6 @@
     center.append(div('lyrics-field lyrics-title', doc.title || ''), div('lyrics-field lyrics-artist', doc.artist || ''));
     const key = div('lyrics-key' + (doc.key ? '' : ' is-empty'), keyLabel(doc.key, doc.semitones));
     head.append(center, key);
-    if (doc.singer) head.appendChild(div('lyrics-singer', `Singer: ${doc.singer}`));
     const body = div('lyrics-body');
     for (const block of doc.blocks || []) body.appendChild(blockElement(block));
     article.append(head, body);

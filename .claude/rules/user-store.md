@@ -2,6 +2,7 @@
 paths:
   - "static/user-store.js"
   - "user_store.py"
+  - "routes/me.py"
 ---
 
 # The user's own things (`static/user-store.js`, `user_store.py`)
@@ -21,6 +22,15 @@ Promise, so pages don't care which they get.
   `user_store.py` → `DATA_DIR/users/admin/<kind>/<id>.json`. The first visit
   after logging in uploads what the browser held, once
   (`leadsheets:uploaded-to-server`).
+- **`list(kind)` is for lists, `all(kind)` for whole records.** On the server
+  a list leaves out the long fields (`user_store.summaries`: no `elements`,
+  no `blocks`); `?whole=1` has them.
+- **The page brings its first reads along**: `LEADSHEETS_SERVER_STORE` is
+  `{kind: summaries}` for the kinds the route passes as `mine`. They answer
+  the first `list()` of that kind, and later ones ask the server. They're
+  ignored when this tab saved something within 10 seconds before the page
+  (`leadsheets:changed-at`), since a save sent while leaving a page can reach
+  the server after the next page was made.
 - Kinds are `sheets` (own sheets, of the admin's only Customize versions, see
   `server.md`; a version has `based_on {id, title,
   source: 'archive'|'local'}`, `version_name`), `setlists`
@@ -37,6 +47,7 @@ Promise, so pages don't care which they get.
   archive the user can see: a partial list would cut real versions loose.
   For a visitor that list is empty on purpose.
 - Deleting a sheet or a song on the server also deletes its arrangements;
-  deleting a setlist also revokes its share link (`me_delete` in `app.py`).
+  deleting a setlist also revokes its share link (`doc_delete` in
+  `routes/me.py`).
 - Storage can be blocked or full: reads fall back to nothing, writes reject,
   and the editor shows "Couldn't save in this browser".

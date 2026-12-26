@@ -11,46 +11,54 @@ stored as they come apart from their id and timestamps, which are set here.
 Songs and lyrics are checked first (CLEANERS).
 """
 
-import json
-from datetime import datetime, timezone
 from pathlib import Path
 
 import data_store
 import lyrics
 import repertoire
+from errors import NotFound
 from sheets import ID_RE
 
+# The user whose folder is the admin's.
+ADMIN = "admin"
 KINDS = ("sheets", "setlists", "repertoire", "lyrics")
 CLEANERS = {"repertoire": repertoire.clean, "lyrics": lyrics.clean}
 
 
 def _dir(user: str, kind: str) -> Path:
     if kind not in KINDS:
-        raise KeyError(kind)
+        raise NotFound(kind)
     return data_store.DATA_DIR / "users" / user / kind
 
 
 def _path(user: str, kind: str, doc_id: str) -> Path:
     # Ids are slugs; anything else can't name a document (or escape the folder).
     if not ID_RE.fullmatch(doc_id or ""):
-        raise KeyError(doc_id)
+        raise NotFound(doc_id)
     return _dir(user, kind) / f"{doc_id}.json"
 
 
 def list_docs(user: str, kind: str) -> list[dict]:
     """Every document of a kind, newest first."""
-    folder = _dir(user, kind)
-    if not folder.exists():
-        return []
-    docs = [json.loads(p.read_text()) for p in folder.glob("*.json")]
+    docs = data_store.load_folder(_dir(user, kind))
     return sorted(docs, key=lambda d: d.get("updated_at", ""), reverse=True)
 
 
+# What lists leave out: a sheet's drawing and the text of lyrics, most of
+# what there is to send.
+_LONG_FIELDS = ("elements", "blocks")
+
+
+def summaries(user: str, kind: str) -> list[dict]:
+    """list_docs without the documents' long fields."""
+    return [{k: v for k, v in doc.items() if k not in _LONG_FIELDS} for doc in list_docs(user, kind)]
+
+
 def get_doc(user: str, kind: str, doc_id: str) -> dict:
-    path = _path(user, kind, doc_id)
-    if not path.exists():
-        raise KeyError(doc_id)
-    return json.loads(path.read_text())
+    doc = data_store.load_json(_path(user, kind, doc_id))
+    if doc is None:
+        raise NotFound(doc_id)
+    return doc
 
 
 def save_doc(user: str, kind: str, doc_id: str, doc: dict, keep_times: bool = False) -> dict:
@@ -58,8 +66,8 @@ def save_doc(user: str, kind: str, doc_id: str, doc: dict, keep_times: bool = Fa
     With keep_times the document's own timestamps are kept: for copying
     records across (e.g. from the browser) rather than editing them."""
     path = _path(user, kind, doc_id)
-    now = datetime.now(timezone.utc).isoformat()
-    existing = json.loads(path.read_text()) if path.exists() else {}
+    now = data_store.now()
+    existing = data_store.load_json(path, {})
     clean = CLEANERS.get(kind)
     stored = dict(clean(doc) if clean else doc, id=doc_id)
     if keep_times:
@@ -73,7 +81,4 @@ def save_doc(user: str, kind: str, doc_id: str, doc: dict, keep_times: bool = Fa
 
 
 def delete_doc(user: str, kind: str, doc_id: str) -> None:
-    path = _path(user, kind, doc_id)
-    if not path.exists():
-        raise KeyError(doc_id)
-    path.unlink()
+    data_store.delete(_path(user, kind, doc_id))

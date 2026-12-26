@@ -4,18 +4,10 @@
  */
 (async function () {
   const store = window.leadsheetStore;
-  const readOnly = !!window.READ_ONLY;
+  const readOnly = Library.readOnly;
   const body = document.getElementById('repertoire-body');
   const saveStatus = document.getElementById('save-status');
   Library.reloadOnReturn();
-
-  if (document.getElementById('backup-export')) {
-    store.wireBackupButtons(
-      document.getElementById('backup-export'),
-      document.getElementById('backup-import'),
-      () => location.reload(),
-    );
-  }
 
   const library = await Library.load();
   // Each row's song as it's stored: the fields in the table, and what isn't
@@ -311,7 +303,12 @@
   document.getElementById('song-form').addEventListener('submit', async e => {
     e.preventDefault();
     const title = songTitle.value.trim();
-    if (!title) { songTitle.value = ''; songTitle.focus(); return; }
+    if (!title) {
+      songTitle.value = '';
+      songTitle.focus();
+      UI.toast('Give the song a title.', true);
+      return;
+    }
     if (songOk.disabled) return;
     songOk.disabled = true;
     const song = { id: newId, title, artist: songArtist.value.trim(), key: '' };

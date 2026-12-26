@@ -165,7 +165,7 @@
       const error = await onOk(values);
       modalOk.disabled = false;
       if (error) { showModalError(error); return; }
-      closeModal();
+      UI.closeModal(modal);
     }
     modalSubmit = submit;
     if (inputs.length) { inputs[0].focus(); inputs[0].select(); } else modalOk.focus();
@@ -176,17 +176,10 @@
     modalError.hidden = false;
   }
 
-  function closeModal() {
-    modal.hidden = true;
-    modalSubmit = null;
-  }
-
-  // Only the admin's Arrangements page has the dialog.
+  // Only the Arrangements page has the dialog, not a share link's.
   if (modal) {
     modalOk.addEventListener('click', () => { if (modalSubmit) modalSubmit(); });
-    document.getElementById('arr-modal-cancel').addEventListener('click', closeModal);
-    modal.addEventListener('click', e => { if (e.target === modal) closeModal(); });
-    document.addEventListener('keydown', e => { if (e.key === 'Escape' && !modal.hidden) closeModal(); });
+    modal.addEventListener('modal:closed', () => { modalSubmit = null; });
   }
 
   /* ---------- cards ---------- */
@@ -247,7 +240,7 @@
     head.setAttribute('aria-expanded', String(isOpen));
     head.appendChild(mk('span', 'arr-chevron', isOpen ? '▾' : '▸'));
     // One line each, cut short with "…"; the full text shows on hover.
-    head.title = sheet.artist ? `${sheet.title} – ${sheet.artist}` : sheet.title;
+    head.title = sheet.artist ? `${sheet.title} (${sheet.artist})` : sheet.title;
     const titles = mk('span', 'arr-card__titles');
     const header = mk('span', 'setlist-card__header');
     header.appendChild(mk('span', 'arr-ellipsis', sheet.title));
@@ -495,14 +488,14 @@
   // large, then ask what each one is: "Trumpet", "Score", ... is the name
   // shown on the page.
   function askUpload(sheet, folder, files) {
-    if (uploadStatus.has(folder.id)) { alert('Wait for the current upload to finish.'); return; }
+    if (uploadStatus.has(folder.id)) { UI.toast('Wait for the current upload to finish.', true); return; }
     const skipped = [];
     const valid = files.filter(file => {
       if (!ALLOWED_EXTS.includes(ext(file.name))) { skipped.push(`"${file.name}" (only .pdf, .mscz and .mscx)`); return false; }
       if (file.size > maxMb * 1024 * 1024) { skipped.push(`"${file.name}" (over ${maxMb} MB)`); return false; }
       return true;
     });
-    if (skipped.length) alert(`Skipped ${skipped.join(', ')}.`);
+    if (skipped.length) UI.toast(`Skipped ${skipped.join('\n')}`, true);
     if (!valid.length) return;
 
     openModal({
@@ -544,7 +537,7 @@
     }
     uploadStatus.delete(folder.id);
     rerenderCard(sheet);
-    if (failed.length) alert(`Couldn't upload ${failed.join('\n')}`);
+    if (failed.length) UI.toast(`Couldn't upload ${failed.join('\n')}`, true);
   }
 
   window.addEventListener('beforeunload', e => {

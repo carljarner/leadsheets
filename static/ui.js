@@ -1,13 +1,15 @@
-/* Shared page bits, loaded on every page (base.html).
+/* Shared page bits, for the pages that load it: all but those with just the
+ * lead sheet editor, which has its own.
  *
  * Modals: every .modal-overlay closes on its × (.modal-close), on Escape
  * (the topmost open one) and on a click outside its box. Delete
- * confirmations have a Cancel button (.modal-cancel) instead of the ×. A page that needs
- * to know listens for 'modal:closed' on the overlay; one that must stay
- * open for now (an upload in progress) cancels 'modal:close'. An overlay
+ * confirmations have a Cancel button (.modal-cancel) instead of the ×. A
+ * page that needs to know listens for 'modal:closed' on the overlay; one
+ * that must stay open for now cancels 'modal:close'. An overlay
  * with data-manual-close handles all of this itself.
  *
  * UI.toast(message, isError): the message at the bottom of the screen.
+ * UI.toastNext(message): the same on the page that loads next.
  * UI.autosave({...}): a page's save queue (see autosave below).
  * UI.download(file): hands the browser a file to save.
  */
@@ -64,8 +66,18 @@
     toastTimer = setTimeout(() => {
       toastEl.classList.remove('toast--visible');
       toastTimer = setTimeout(() => { toastEl.hidden = true; }, 200);
-    }, isError ? 4000 : 2500);
+    }, Math.max(isError ? 4000 : 2500, message.length * 60)); // time to read a long one
   }
+
+  const NEXT_KEY = 'leadsheets:toast';
+  function toastNext(message) {
+    try { sessionStorage.setItem(NEXT_KEY, message); } catch (e) { /* not shown, then */ }
+  }
+  try {
+    const waiting = sessionStorage.getItem(NEXT_KEY);
+    sessionStorage.removeItem(NEXT_KEY);
+    if (waiting) toast(waiting);
+  } catch (e) { /* storage blocked */ }
 
   /* Autosave: what a page shows is saved by itself, a moment after typing
    * stops (or at once with save()). Saves go one at a time: a change made
@@ -83,8 +95,9 @@
    *   status(text, isError)
    *   initial         the snapshot already on the server (default: the
    *                   current one; null when nothing is saved yet)
+   *   readOnly        never saves (optional)
    *   delay, retry    ms; with retry, failures other than a refusal (400)
-   *                 are tried again after that long
+   *                   are tried again after that long
    */
   function autosave(opts) {
     const { snapshot, send, status, delay = 600, retry = 0 } = opts;
@@ -101,7 +114,7 @@
     function save(keepalive = false) {
       clearTimeout(timer);
       timer = null;
-      if (window.READ_ONLY) return Promise.resolve();
+      if (opts.readOnly) return Promise.resolve();
       if (inFlight) { again = true; return inFlight; }
       const why = opts.blocked && opts.blocked();
       if (why) { status(why, false); return Promise.resolve(); }
@@ -181,5 +194,5 @@
     setTimeout(() => URL.revokeObjectURL(url), 60000);
   }
 
-  window.UI = { closeModal, toast, autosave, download };
+  window.UI = { closeModal, toast, toastNext, autosave, download };
 })();

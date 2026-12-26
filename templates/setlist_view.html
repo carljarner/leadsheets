@@ -9,8 +9,8 @@
    (/setlist/edit). The setlist's id is in the URL's #fragment, #new for a
    new one -- or, from a share link (/gig/<token>, shared set), the setlist
    comes with the page and can only be read. #}
-{% set admin = request.session.get('role') == 'admin' and not shared %}
-{% if not shared %}<a href="/setlist" class="back-link">‹ Setlists</a>{% endif %}
+{% set admin = role == 'admin' and not shared %}
+{% if not shared %}<a href="/setlist" class="back-link">&larr; Setlists</a>{% endif %}
 <div id="gig" class="gig-page" hidden>
   <h1 id="gig-name"></h1>
   <div class="gig-layout">
@@ -32,9 +32,9 @@
         </label>
       </div>
       <div class="gig-actions-row">
-        {% if shared %}<a id="gig-lyrics" class="button-link" href="{{ shared.home }}/lyrics">Lyrics</a>{% endif %}
+        {% if shared %}<a id="gig-lyrics" class="button-link" href="{{ shared.base }}/lyrics">Lyrics</a>{% endif %}
         {% if admin %}<button type="button" id="gig-link" class="button-link">Share link</button>{% endif %}
-        <a id="gig-live" class="button-link" href="{{ shared.home + '/live' if shared else '/setlist/live' }}">Live mode</a>
+        <a id="gig-live" class="button-link" href="{{ shared.base + '/live' if shared else '/setlist/live' }}">Live mode</a>
         {{ pdf.leadsheets_menu() }}
       </div>
       {% if not shared %}<span id="gig-status" class="save-status" role="status"></span>{% endif %}
@@ -104,306 +104,22 @@
 {% endblock %}
 
 {% block scripts %}
-{% set admin = request.session.get('role') == 'admin' and not shared %}
-{{ pdf.scripts(sheet_json) }}
-<script src="/static/ui.js?v={{ static_version }}"></script>
-<script src="/static/date-picker.js?v={{ static_version }}"></script>
-{% if shared_json %}
+{% set admin = role == 'admin' and not shared %}
 <script>
-  window.SHARED_GIG = {{ shared_json|safe }};
-  window.ARRANGEMENTS = { folders: {{ folders_json|safe }}, canEdit: false, baseUrl: `${window.SHARED_GIG.base}/arrangements` };
-</script>
-<script src="/static/arrangements.js?v={{ static_version }}"></script>
-{% endif %}
-<script>
-  (async function () {
-    const store = window.leadsheetStore;
-    const { originalKey, rowKeyLabel, playableRows } = window.SetlistPdf;
-    // From a share link: the setlist and its songs' whole sheets, by id.
-    const shared = window.SHARED_GIG || null;
-    let setlist, sheetFor;
-    // False until a new setlist's first save, so + doesn't leave empty ones.
-    let stored = true;
-    if (shared) {
-      setlist = shared.setlist;
-      sheetFor = row => (row.source === 'local' ? shared.local : shared.archive)[row.id];
-    } else {
-      const archive = {{ sheets_json|safe }};
-      const byId = new Map(archive.map(s => [s.id, s]));
-      await store.forgetLostOriginals(archive.map(s => s.id));
-      const mineById = new Map((await store.list('sheets')).map(s => [s.id, s]));
-      sheetFor = row => row.source === 'local' ? mineById.get(row.id) : byId.get(row.id);
-      const id = decodeURIComponent(location.hash.slice(1));
-      stored = id !== 'new';
-      setlist = !stored ? { id: store.newId('setlists'), name: '', date: '', notes: '', rows: [] }
-        : id ? await store.get('setlists', id) : null;
-    }
-    if (!setlist) {
-      document.getElementById('gig-missing').hidden = false;
-      return;
-    }
-
-    const rows = playableRows(setlist, sheetFor);
-    const hasSongs = rows.some(r => r.type === 'song');
-
-    /* ---------- Gig details ---------- */
-    const venue = document.getElementById('gig-venue');
-    const notes = document.getElementById('gig-notes');
-    const date = window.makeDatePicker(document.querySelector('.gig-date'));
-    venue.value = setlist.name || '';
-    notes.value = setlist.notes || '';
-    date.set(setlist.date || '');
-    const details = () => ({ name: venue.value, date: date.get(), notes: notes.value });
-
-    function showName() {
-      const name = venue.value.trim() || (stored ? 'Untitled setlist' : 'New setlist');
-      document.title = `${name} · leadsheets.dk`;
-      document.getElementById('gig-name').textContent = name;
-    }
-    // What names the setlist, once there is one to name.
-    function showStored() {
-      showName();
-      if (shared) return;
-      const hash = stored ? `#${encodeURIComponent(setlist.id)}` : '#new';
-      if (location.hash !== hash) history.replaceState(null, '', hash);
-      document.getElementById('gig-edit').href = `/setlist/edit${hash}`;
-      const link = document.getElementById('gig-link');
-      if (link) link.hidden = !stored;
-    }
-    showStored();
-    if (!shared) wireDetails();
-
-    // The details save by themselves, a moment after typing stops.
-    function wireDetails() {
-      const status = document.getElementById('gig-status');
-      const saver = window.UI.autosave({
-        snapshot: () => JSON.stringify(details()),
-        send: async (body, { keepalive }) => {
-          try {
-            // Onto the setlist as it is now, so songs changed in another tab
-            // aren't undone. There's no time to ask when leaving the page.
-            const latest = keepalive || !stored ? setlist : await store.get('setlists', setlist.id);
-            if (!latest) return { ok: false, status: 400, text: async () => 'This setlist has been deleted.' };
-            setlist = Object.assign(latest, JSON.parse(body));
-            await store.save('setlists', setlist.id, setlist, { keepalive });
-            return { ok: true };
-          } catch (err) {
-            if (store.onServer) throw err;
-            return { ok: false, status: 400, text: async () => "Couldn't save in this browser (storage full or blocked)." };
-          }
-        },
-        saved: () => { stored = true; showStored(); },
-        status: (text, isError) => {
-          status.textContent = text;
-          status.classList.toggle('save-status--error', !!isError);
-        },
-        retry: store.onServer ? 5000 : 0,
-      });
-      [venue, notes].forEach(field => {
-        field.addEventListener('input', saver.schedule);
-        field.addEventListener('change', saver.save);
-      });
-      venue.addEventListener('input', showName);
-      date.onChange(saver.save);
-
-      // The editor saves the whole setlist, so it mustn't open before these
-      // details are in it.
-      const edit = document.getElementById('gig-edit');
-      edit.addEventListener('click', async e => {
-        if (saver.isSaved() || e.metaKey || e.ctrlKey || e.shiftKey) return;
-        e.preventDefault();
-        await saver.settled();
-        location.href = edit.href;
-      });
-      // Coming Back can show the page as it was left, before what was
-      // changed in the editor since.
-      window.addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
-    }
-
-    /* ---------- The songs ---------- */
-    // A song's lead sheet opens in Practice mode in the setlist's key (?key=,
-    // only when that's not the sheet's own), still in the Setlist tab and
-    // with a link back here (?from=; a share link's sheets link back by
-    // themselves).
-    function sheetHref(row, sheet) {
-      const params = new URLSearchParams();
-      if (row.key && row.key !== originalKey(sheet)) params.set('key', row.key);
-      if (!shared) params.set('from', setlist.id);
-      const query = params.toString() ? `?${params}` : '';
-      if (shared) return `${shared.base}/sheets/${encodeURIComponent(row.id)}${query}`;
-      return row.source === 'local'
-        ? `/setlist/draft${query}#${encodeURIComponent(row.id)}`
-        : `/setlist/sheets/${encodeURIComponent(row.id)}${query}`;
-    }
-    function songRow(row) {
-      const tr = document.createElement('tr');
-      if (row.type === 'break') {
-        tr.className = 'setlist-break-row';
-        const cell = tr.insertCell();
-        cell.colSpan = 4;
-        cell.innerHTML = '<span class="setlist-break-cell__bar"></span>';
-        return tr;
-      }
-      const sheet = sheetFor(row);
-      const link = document.createElement('a');
-      link.className = 'gig-song';
-      link.href = sheetHref(row, sheet);
-      link.title = 'Open the lead sheet';
-      link.textContent = store.displayTitle(sheet);
-      tr.insertCell().appendChild(link);
-      tr.insertCell().textContent = sheet.artist || '';
-      tr.insertCell().textContent = String(sheet.key || '').trim() || '-';
-      tr.insertCell().textContent = rowKeyLabel(sheet, row.key) || '-';
-      return tr;
-    }
-    document.getElementById('gig-songs').append(...rows.map(songRow));
-    document.getElementById('gig-table').hidden = !hasSongs;
-    document.getElementById('gig-empty').hidden = hasSongs;
-
-    /* ---------- The buttons ---------- */
-    const live = document.getElementById('gig-live');
-    if (!shared) live.href = `/setlist/live#${encodeURIComponent(setlist.id)}`;
-    live.hidden = document.getElementById('leadsheets-wrap').hidden = !hasSongs;
-    window.SetlistPdf.wireLeadSheets({
-      current: () => ({ ...details(), rows }),
-      loadSheet: row => shared
-        ? Promise.resolve(sheetFor(row))
-        : window.SetlistPdf.loadSheet(store, row, store.displayTitle(sheetFor(row))),
-      displayTitle: store.displayTitle,
-      titleOf: row => store.displayTitle(sheetFor(row)),
-    });
-    document.getElementById('gig').hidden = false;
-    if (shared) {
-      document.getElementById('gig-lyrics').hidden = !hasSongs;
-      wireArrangements();
-    }
-
-    /* ---------- Arrangements (from a share link) ---------- */
-    // The switch shows the songs as the overview's table or as cards with
-    // their arrangements. A version has its original's arrangements.
-    function wireArrangements() {
-      const views = document.getElementById('gig-show');
-      const buttons = [...views.querySelectorAll('button')];
-      const list = document.getElementById('gig-cards');
-      views.hidden = !hasSongs;
-      list.append(...rows.map((row, i) => {
-        if (row.type === 'break') {
-          const li = document.createElement('li');
-          li.className = 'gig-cards__break';
-          li.innerHTML = '<span class="setlist-break-cell__bar"></span>';
-          return li;
-        }
-        const sheet = sheetFor(row);
-        return window.ArrangementCards.card({
-          id: sheet.based_on ? sheet.based_on.id : row.id,
-          uid: `song-${i}`,
-          title: store.displayTitle(sheet),
-          artist: sheet.artist || '',
-          keyLabel: rowKeyLabel(sheet, row.key),
-        });
-      }));
-      buttons.forEach(btn => btn.addEventListener('click', () => {
-        const cards = btn.dataset.show === 'arrangements';
-        list.hidden = !cards;
-        document.getElementById('gig-table').hidden = cards;
-        buttons.forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
-      }));
-    }
-
-    {% if admin %}
-    wireShareLink(setlist.id);
-    {% endif %}
-  })();
-
-  {% if admin %}
-  // Share link: the setlist's link for the band (/me/setlists/<id>/share), made the first
-  // time. Turn off asks first: the band's link stops working, and Create
-  // link then makes a new one.
-  function wireShareLink(setlistId) {
-    const url = `/me/setlists/${encodeURIComponent(setlistId)}/share`;
-    const modal = document.getElementById('share-modal');
-    const input = document.getElementById('share-url');
-    const status = document.getElementById('share-status');
-    const linkRow = document.getElementById('share-link');
-    const copyBtn = document.getElementById('share-copy');
-    const createBtn = document.getElementById('share-create');
-    const offBtn = document.getElementById('share-off');
-    const actions = document.getElementById('share-actions');
-    const confirm = document.getElementById('share-confirm');
-    const confirmOk = document.getElementById('share-confirm-ok');
-    let link = null;
-
-    function show(text, error) {
-      status.textContent = text || '';
-      status.hidden = !text;
-      status.classList.toggle('share-box__status--error', !!error);
-    }
-    function render() {
-      linkRow.hidden = offBtn.hidden = !link;
-      createBtn.hidden = !!link;
-      input.value = link || '';
-    }
-    async function call(method) {
-      const resp = await fetch(url, { method });
-      if (method === 'GET' && resp.status === 404) return null;
-      if (!resp.ok) throw new Error((await resp.text()) || `Server error ${resp.status}`);
-      return method === 'DELETE' ? null : location.origin + (await resp.json()).path;
-    }
-    async function copy() {
-      try {
-        await navigator.clipboard.writeText(link);
-        show('Copied. Send it to the band.');
-        input.select();
-      } catch (err) {
-        input.select();
-        show('Copy the link above.');
-      }
-    }
-    async function run(fn) {
-      const buttons = [copyBtn, createBtn, offBtn, confirmOk];
-      buttons.forEach(b => { b.disabled = true; });
-      try { await fn(); } catch (err) { show(`Couldn't change the link: ${err.message}`, true); }
-      buttons.forEach(b => { b.disabled = false; });
-    }
-
-    document.getElementById('gig-link').addEventListener('click', () => run(async () => {
-      show('');
-      modal.hidden = false;
-      link = await call('GET');
-      render();
-    }));
-    copyBtn.addEventListener('click', copy);
-    createBtn.addEventListener('click', () => run(async () => {
-      link = await call('POST');
-      render();
-      await copy();
-    }));
-
-    function askConfirm(asking) {
-      confirm.hidden = !asking;
-      actions.hidden = asking;
-    }
-    const closeConfirm = () => askConfirm(false);
-    offBtn.addEventListener('click', () => { show(''); askConfirm(true); });
-    document.getElementById('share-confirm-cancel').addEventListener('click', closeConfirm);
-    confirmOk.addEventListener('click', () => run(async () => {
-      closeConfirm();
-      await call('DELETE');
-      link = null;
-      render();
-      show('The link is turned off.');
-    }));
-
-    const close = () => { closeConfirm(); modal.hidden = true; };
-    document.getElementById('share-close').addEventListener('click', close);
-    modal.addEventListener('click', e => { if (e.target === modal) close(); });
-    // Esc closes the question first, then the dialog.
-    document.addEventListener('keydown', e => {
-      if (e.key !== 'Escape') return;
-      if (!confirm.hidden) closeConfirm();
-      else if (!modal.hidden) close();
-    });
-  }
+  window.LIBRARY = {{ library|tojson }};
+  {% if shared %}
+  window.SHARED_GIG = {{ shared|tojson }};
+  window.ARRANGEMENTS = { folders: {{ folders|tojson }}, canEdit: false, baseUrl: `${window.SHARED_GIG.base}/arrangements` };
   {% endif %}
 </script>
+{{ pdf.bundle_editor() }}
+<script src="{{ static('ui.js') }}"></script>
+<script src="{{ static('user-store.js') }}"></script>
+<script src="{{ static('keys.js') }}"></script>
+<script src="{{ static('setlists.js') }}"></script>
+<script src="{{ static('setlist-pdf.js') }}"></script>
+<script src="{{ static('date-picker.js') }}"></script>
+{% if shared %}<script src="{{ static('arrangements.js') }}"></script>{% endif %}
+{% if admin %}<script src="{{ static('share-link.js') }}"></script>{% endif %}
+<script src="{{ static('setlist-view.js') }}"></script>
 {% endblock %}

@@ -4,34 +4,28 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>{% block title %}Lead Sheets{% endblock %} &middot; leadsheets.dk</title>
-  <link rel="icon" type="image/png" href="/static/favicon.png?v={{ static_version }}" />
-  <link rel="icon" href="/static/favicon.ico?v={{ static_version }}" sizes="any" />
+  <link rel="icon" type="image/png" href="{{ static('favicon.png') }}" />
+  <link rel="icon" href="{{ static('favicon.ico') }}" sizes="any" />
 
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-
-  <link rel="stylesheet" href="/static/style.css?v={{ static_version }}" />
-  <link rel="stylesheet" href="/static/library.css?v={{ static_version }}" />
-  {% block extra_style %}{% endblock %}
-  {% if request.session.get('role') == 'admin' %}
-  {# The admin's own things live on the server (static/user-store.js). #}
-  <script>window.LEADSHEETS_SERVER_STORE = true;</script>
-  {% endif %}
-
-  {# Fetch a tab's page on hover so the click lands instantly (Chrome/Edge). #}
+  <link rel="preload" href="/static/fonts/BebasNeue-latin-v16.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="/static/fonts/Inter-latin-v21.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="{{ static('style.css') }}" />
+  <link rel="stylesheet" href="{{ static('library.css') }}" />
+  {% block head %}{% endblock %}
+  {# Fetch the page behind a tab, card, song or back link on hover, so the
+     click lands instantly (Chrome/Edge). #}
   <script type="speculationrules">
-  {"prefetch": [{"where": {"selector_matches": ".page-tabs__tab"}, "eagerness": "moderate"}]}
+  {"prefetch": [{"where": {"selector_matches": ".page-tabs__tab, a.setlist-card, a.leadsheet-card__link, .gig-song, .has-link, .back, .back-link"}, "eagerness": "moderate"}]}
   </script>
 </head>
 <body>
   {% block topbar %}
   {# A share link's pages (shared set) are the gig alone: no tabs, no login. #}
   <header class="topbar">
-    <a href="{{ shared.home if shared else '/sheets' }}" class="topbar__brand">LEADSHEETS.DK</a>
-    {% if not shared and request.session.get('role') in ('admin', 'viewer') %}
+    <a href="{{ shared.base if shared else '/sheets' }}" class="topbar__brand">LEADSHEETS.DK</a>
+    {% if not shared and role in ('admin', 'viewer') %}
     <form method="post" action="/logout" class="topbar__account">
-      <span class="topbar__role">{{ 'Admin' if request.session.get('role') == 'admin' else 'Viewer' }}</span>
+      <span class="topbar__role">{{ 'Admin' if role == 'admin' else 'Viewer' }}</span>
       <button type="submit" class="btn-small">Log out</button>
     </form>
     {% endif %}
@@ -45,7 +39,7 @@
       <a href="/setlist" class="page-tabs__tab {{ 'is-active' if section == 'setlist' }}">Setlist</a>
       <a href="/lyrics" class="page-tabs__tab {{ 'is-active' if section == 'lyrics' }}">Lyrics</a>
       <a href="/sheets" class="page-tabs__tab {{ 'is-active' if section in ('sheets', 'draft', 'drafts') }}"><span class="page-tabs__label" data-short="Sheets">Lead Sheets</span></a>
-      {% if request.session.get('role') in ('admin', 'viewer') %}
+      {% if role in ('admin', 'viewer') %}
       <a href="/arrangements" class="page-tabs__tab {{ 'is-active' if section == 'arrangements' }}"><span class="page-tabs__label" data-short="Arr" data-last>Arrangements</span></a>
       {% endif %}
       <a href="/repertoire" class="page-tabs__tab {{ 'is-active' if section == 'repertoire' }}"><span class="page-tabs__label" data-short="Rep">Repertoire</span></a>
@@ -78,6 +72,11 @@
   <main class="container {% block container_class %}{% endblock %}">
     {% block content %}{% endblock %}
   </main>
+  {% if role == 'admin' %}
+  {# The admin's own things live on the server (static/user-store.js); `mine`
+     is what the page would ask for right away. #}
+  <script>window.LEADSHEETS_SERVER_STORE = {{ (mine or {})|tojson }};</script>
+  {% endif %}
   {% block scripts %}{% endblock %}
 </body>
 </html>

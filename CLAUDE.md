@@ -41,12 +41,14 @@ Carl's repos (web-1, deploys, the repos that depend on this one) is in
   for any archive or arrangements URL, so nobody can tell what exists. Only
   writes answer 403. All access is checked on the server (`can_view`,
   `require_admin`), never only in the page.
-- **JSON into a page goes through `_json()`** (escapes `</`) and then
-  `|safe`. Never put user text through `innerHTML`; build with
-  `createElement`/`textContent`. (`innerHTML` only ever holds fixed markup.)
-- **Static URLs carry `?v={{ static_version }}`.** Versioned files are cached
-  for a year, and the hash of `static/` changes the URL on deploy. A new
-  `<script>`/`<link>` without it will be served stale.
+- **Data goes into a page as `{{ value|tojson }}`**, which is safe inside
+  `<script>`. Never `|safe`. Never put user text through `innerHTML`; build
+  with `createElement`/`textContent`. (`innerHTML` only ever holds fixed
+  markup.)
+- **Files in `static/` are linked as `{{ static('name.js') }}`**, which puts a
+  hash of the file in the address. Those are cached for a year, and a deploy
+  only makes browsers fetch what changed. Fonts have no hash and are cached
+  just as long, so a changed font needs a new file name.
 - UI text is English. No em or en dashes in anything the site shows (see
   `../CLAUDE.md`).
 - Commit messages: `Lead Sheets: <what changed for the user>`.
@@ -55,14 +57,14 @@ Carl's repos (web-1, deploys, the repos that depend on this one) is in
 
 | Area | Files | Rule file |
 | --- | --- | --- |
-| Routes, roles, archive pages, read API | `app.py`, `sheets.py`, `own_sheets.py`, `data_store.py`, `templates/base.html`, `sheets.html`, `sheet.html`, `login.html` | `server.md` |
+| Routes, roles, archive pages, read API | `app.py`, `web.py`, `library.py`, `errors.py`, `routes/`, `sheets.py`, `own_sheets.py`, `data_store.py`, `templates/base.html`, `sheets.html`, `sheet.html`, `login.html` | `server.md` |
 | The editor (drawing, editing, Practice mode, PDFs, bundle mode) | `static/leadsheet-editor.js`, `templates/_leadsheet_editor_body.html`, `sheet.html`, `draft.html`, `static/style.css` | `editor.md` |
-| The user's own sheets, setlists, songs and lyrics (browser or server) | `static/user-store.js`, `user_store.py`, `/me/*` in `app.py` | `user-store.md` |
-| Setlists, gig pages, live mode, share links, setlist PDF | `templates/setlists.html`, `setlist.html`, `setlist_view.html`, `setlist_live.html`, `_setlist_pdf.html`, `_date_picker.html`, `static/setlist-pdf.js`, `static/date-picker.js`, `static/live.js`, `shares.py` | `setlists.md` |
+| The user's own sheets, setlists, songs and lyrics (browser or server) | `static/user-store.js`, `user_store.py`, `routes/me.py` | `user-store.md` |
+| Setlists, gig pages, live mode, share links, setlist PDF | `templates/setlists.html`, `setlist_view.html`, `setlist_edit.html`, `setlist_live.html`, `_setlist_pdf.html`, `_date_picker.html`, `static/setlists.js`, `setlist-view.js`, `setlist-edit.js`, `setlist-pdf.js`, `share-link.js`, `date-picker.js`, `live.js`, `routes/setlists.py`, `routes/gig.py`, `shares.py` | `setlists.md` |
 | Repertoire, how songs, sheets and lyrics connect, the sectioned pages | `repertoire.py`, `static/library.js`, `library.css`, `repertoire.js`, `keys.js`, `ui.js`, `templates/repertoire.html`, `sheets.html`, `lyrics.html` | `library.md` |
 | Lyrics editor and PDF | `lyrics.py`, `lyrics_pdf.py`, `static/lyrics-editor.js`, `lyrics-render.js`, `templates/lyrics_editor.html` | `lyrics.md` |
 | Arrangements (sheet music per song) | `arrangements.py`, `static/arrangements.js`, `templates/arrangements.html` | `arrangements.md` |
-| Chord and key helpers | `chords.py` (`slugify` and the key helpers are used), `static/keys.js` | none |
+| Key helpers | `keys.py`, `static/keys.js` (the same helpers twice, keep them in step) | none |
 
 ## Hosting & data flow
 
@@ -107,29 +109,40 @@ days (Starlette signed cookie). Roles live in `request.session["role"]`.
 
 - Design tokens are the `:root` variables at the top of `static/style.css`
   (dark: `--bg`, `--surface`, `--accent` red, `--accent-2` teal). Headings in
-  Bebas Neue, body in Inter (Google Fonts, from `base.html`). The sheet
-  itself is always light "paper" and uses the MuseJazz fonts.
+  Bebas Neue, body in Inter, both served from `static/fonts/` (the
+  `@font-face` rules are in `library.css`). No page asks another site for
+  anything. The sheet itself is always light "paper" and uses the MuseJazz
+  fonts.
 - Reuse `.btn-small`, the round drawn `+` buttons, `.page-tabs`, the modal
   and confirm styles already in `style.css` rather than adding new ones.
-- `style.css` is global and also styles MatRevy's copy of the editor, so new
-  rules for app pages go in `library.css`, which every page loads after it.
+- **The same thing looks the same everywhere** (Carl's decisions): what is
+  chosen is teal (`--accent-2`), a back link is `&larr; Name`, Delete is
+  centred under the page it deletes, a song without a key says "No key", and
+  paper is off-white (`#fbfaf6`) on screen and white in print and PDFs.
+- **Messages are the site's own**, never `alert()`, `confirm()` or a form's
+  `required`: `UI.toast` on the site's pages, `showMessage` in the editor.
+  Only the question when leaving with unsaved changes is the browser's, since
+  no page can replace that one.
+- **Two stylesheets.** `style.css` is the base (tokens, buttons, fields,
+  modals, topbar) and the editor: exactly what MatRevy's copy of the editor
+  needs. Everything only this site's own pages use is in `library.css`, which
+  every page loads after it. New rules for app pages go there.
 
 ## Adding a page or feature
 
-1. Route in `app.py`, with its access check (404 for the archive's secrets,
-   403 for writes); template extending `base.html`.
+1. Route in the matching file in `routes/` (a new file is added to the list
+   in `app.py`), answered with `web.page()`, with its access check:
+   `require_view` (404) for the archive's secrets, `require_admin` (403) for
+   writes. Template extending `base.html`.
 2. A tab goes in `base.html`'s `main-nav`.
-3. Data in its own module through `data_store.save_json`, ids checked with
-   `ID_RE` (or a stricter regex).
+3. Data in its own module through `data_store`, ids checked with `ID_RE` (or
+   a stricter regex). It raises `errors.NotFound` / `errors.Refused`, which
+   `app.py` turns into a 404 / a 400 with the message.
 4. Add a rule file in `.claude/rules/` and a row to "Where to look", and
    describe it for people in README.md.
 
 ## Known issues
 
-- `chords.py` still holds James Band's chord parser; only `slugify` and the
-  key helpers (`clean_key`, and `read_key` and friends for the lyrics PDF)
-  are used. The JS has its own copies
-  (`keys.js` mirrors `read_key` and the key spellings).
 - Visitors' sheets are only in their browser; Safari drops them after 7 days
   without a visit. Export backup / Import is the answer for now. Friend
   accounts (per-user folders under `users/`) are planned; records already

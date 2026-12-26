@@ -7,17 +7,19 @@ Ids are the same as in the James Band intern app the archive was copied
 from, so the band can map its repertoire songs onto them.
 """
 
-import json
 import re
-from datetime import datetime, timezone
 from pathlib import Path
 
-import chords
 import data_store
+from errors import NotFound, Refused
 
 LEADSHEETS_DIR = "leadsheets"
 MAX_TEXT = 200
 ID_RE = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
+# Kept free: /sheets/new is where a new sheet is made.
+RESERVED_IDS = {"new"}
+# The practice links shown in the sheet's Practice box.
+LINK_FIELDS = ("lyrics_url", "youtube_url", "spotify_url")
 
 
 def _dir() -> Path:
@@ -27,80 +29,34 @@ def _dir() -> Path:
 def _path(leadsheet_id: str) -> Path:
     # Ids are slugs; anything else can't name a sheet (and can't escape the folder).
     if not ID_RE.fullmatch(leadsheet_id or ""):
-        raise KeyError(leadsheet_id)
+        raise NotFound(leadsheet_id)
     return _dir() / f"{leadsheet_id}.json"
 
 
-def _existing_ids() -> set[str]:
-    if not _dir().exists():
-        return set()
-    return {p.stem for p in _dir().glob("*.json")}
-
-
 def list_leadsheets() -> list[dict]:
-    if not _dir().exists():
-        return []
-    sheets = [json.loads(p.read_text()) for p in _dir().glob("*.json")]
-    return sorted(sheets, key=lambda sheet: sheet["title"].casefold())
+    return sorted(data_store.load_folder(_dir()), key=lambda sheet: sheet["title"].casefold())
 
 
 def get_leadsheet(leadsheet_id: str) -> dict:
-    path = _path(leadsheet_id)
-    if not path.exists():
-        raise KeyError(leadsheet_id)
-    return json.loads(path.read_text())
+    sheet = data_store.load_json(_path(leadsheet_id))
+    if sheet is None:
+        raise NotFound(leadsheet_id)
+    return sheet
 
 
-def _save(sheet: dict) -> None:
-    data_store.save_json(_path(sheet["id"]), sheet)
-
-
-def _unique_id(title: str, existing_ids: set[str]) -> str:
-    try:
-        base = chords.slugify(title)
-    except chords.ChordError:
-        base = "sheet"
-    if base not in existing_ids:
-        return base
-    n = 2
-    while f"{base}-{n}" in existing_ids:
+def _new_id(title: str) -> str:
+    """The title as a slug, with -2, -3, ... when that's taken."""
+    base = re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-") or "sheet"
+    leadsheet_id, n = base, 2
+    while leadsheet_id in RESERVED_IDS or _path(leadsheet_id).exists():
+        leadsheet_id = f"{base}-{n}"
         n += 1
-    return f"{base}-{n}"
+    return leadsheet_id
 
 
-def _now() -> str:
-    return datetime.now(timezone.utc).isoformat()
-
-
-def _text(value) -> str:
+def clean_text(value) -> str:
+    """A one-line field (title, artist, ...) as stored."""
     return str(value or "").strip()[:MAX_TEXT]
-
-
-def _clean_doc(leadsheet_id: str, doc: dict) -> dict:
-    """The sheet as stored: only the fields the editor owns."""
-    title = _text(doc.get("title"))
-    if not title:
-        raise ValueError("Sheet title can't be empty.")
-    elements = doc.get("elements", [])
-    if not isinstance(elements, list):
-        raise ValueError("Malformed lead sheet document.")
-    cleaned = {
-        "id": leadsheet_id,
-        "title": title,
-        "artist": _text(doc.get("artist")),
-        "key": _text(doc.get("key")),
-        "updated_at": _now(),
-        "elements": elements,
-    }
-    for field in LINK_FIELDS:
-        url = _clean_url(doc.get(field))
-        if url:
-            cleaned[field] = url
-    return cleaned
-
-
-# The practice links shown in the sheet's Practice box.
-LINK_FIELDS = ("lyrics_url", "youtube_url", "spotify_url")
 
 
 def _clean_url(value) -> str:
@@ -114,32 +70,46 @@ def _clean_url(value) -> str:
     return url
 
 
-# Kept free so an old /sheets/new link never opens a sheet.
-RESERVED_IDS = {"new"}
+def _clean_doc(doc: dict) -> dict:
+    """The sheet as stored, apart from its id: only the fields the editor owns."""
+    title = clean_text(doc.get("title"))
+    if not title:
+        raise Refused("Sheet title can't be empty.")
+    elements = doc.get("elements", [])
+    if not isinstance(elements, list):
+        raise Refused("Malformed lead sheet document.")
+    cleaned = {
+        "title": title,
+        "artist": clean_text(doc.get("artist")),
+        "key": clean_text(doc.get("key")),
+        "updated_at": data_store.now(),
+        "elements": elements,
+    }
+    for field in LINK_FIELDS:
+        url = _clean_url(doc.get(field))
+        if url:
+            cleaned[field] = url
+    return cleaned
+
+
+def _save(leadsheet_id: str, cleaned: dict) -> dict:
+    sheet = {"id": leadsheet_id, **cleaned}
+    data_store.save_json(_path(leadsheet_id), sheet)
+    return sheet
 
 
 def add_leadsheet(doc: dict) -> dict:
     """Store a new sheet (the editor's first save of it) under an id made
     from its title."""
-    title = _text(doc.get("title"))
-    if not title:
-        raise ValueError("Sheet title can't be empty.")
-    leadsheet_id = _unique_id(title, _existing_ids() | RESERVED_IDS)
-    sheet = _clean_doc(leadsheet_id, doc)
-    _save(sheet)
-    return sheet
+    cleaned = _clean_doc(doc)
+    return _save(_new_id(cleaned["title"]), cleaned)
 
 
 def update_leadsheet(leadsheet_id: str, doc: dict) -> dict:
     if not _path(leadsheet_id).exists():
-        raise KeyError(leadsheet_id)
-    cleaned = _clean_doc(leadsheet_id, doc)
-    _save(cleaned)
-    return cleaned
+        raise NotFound(leadsheet_id)
+    return _save(leadsheet_id, _clean_doc(doc))
 
 
 def delete_leadsheet(leadsheet_id: str) -> None:
-    path = _path(leadsheet_id)
-    if not path.exists():
-        raise KeyError(leadsheet_id)
-    path.unlink()
+    data_store.delete(_path(leadsheet_id))

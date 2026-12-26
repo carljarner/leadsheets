@@ -13,11 +13,12 @@
   // Another site can host the editor (README: "Embedding the editor"):
   // storage 'host' hands every save to its config.save(model), which
   // resolves to {ok, message?}; canDelete: false drops the Delete button;
-  // fontBase is where the MuseJazz fonts are served from.
+  // fontBase is where the MuseJazz fonts are served from, for the PDFs.
   const config = Object.assign(
     {
       canEdit: false, canCopy: false, canDelete: true, storage: 'server',
-      saveUrl: '', createUrl: '', deleteUrl: '', afterDeleteUrl: '/sheets', fontBase: '/static/fonts/',
+      saveUrl: '', createUrl: '', deleteUrl: '', afterDeleteUrl: '/sheets',
+      fontBase: '/static/fonts/',
     },
     window.LEADSHEET_CONFIG || {},
   );
@@ -234,10 +235,6 @@
     dropDanglingTies(out);
     return out;
   }
-  // rebuildRhythmCells for a picked duration: a note changed to another note
-  // keeps its articulations and tie (a rest has none). On a note staff
-  // (`staffEl`) it keeps its pitch and accidental too, and a rest turned into
-  // a note lands on the middle line as drawn (see storedStaffNote).
   // A note staff cell's chord symbol (see drawStaffChords): its text, stored
   // in the sheet's original key like every chord, and how far it was dragged
   // from its place above the note, in staff heights.
@@ -247,6 +244,10 @@
     return to;
   }
   const SLUR_FIELDS = ['slurStart', 'slurEnd'];
+  // rebuildRhythmCells for a picked duration: a note changed to another note
+  // keeps its articulations and tie (a rest has none). On a note staff
+  // (`staffEl`) it keeps its pitch and accidental too, and a rest turned into
+  // a note lands on the middle line as drawn (see storedStaffNote).
   function replaceCellKeeping(cells, idx, newCell, staffEl) {
     const prior = cells[idx];
     if (newCell.type === 'note' && prior.type === 'note') {
@@ -300,11 +301,6 @@
   /* ---------- Articulations (staccato / accent / fermata) ---------- */
   // Stored per note cell as `articulations: ['staccato', 'accent', 'fermata']`
   // (any subset). Hand-drawn like the rhythm notes, so no font glyphs needed.
-  const ARTICULATION_KINDS = [
-    { value: 'fermata', label: 'Fermata' },
-    { value: 'accent', label: 'Accent' },
-    { value: 'staccato', label: 'Staccato' },
-  ];
   function cellHasArticulation(cell, kind) {
     return !!(cell.articulations && cell.articulations.includes(kind));
   }
@@ -538,11 +534,6 @@
     if (k > 0) return new Set(KEYSIG_SHARP_ORDER.slice(0, k));
     if (k < 0) return new Set(KEYSIG_FLAT_ORDER.slice(0, -k));
     return new Set();
-  }
-  function impliedAccidentalForPosition(position, clef, keySignature) {
-    if (!keySignature) return null;
-    if (!alteredLettersForKeySignature(keySignature).has(staffLetterForPosition(position, clef))) return null;
-    return keySignature > 0 ? 'sharp' : 'flat';
   }
   const KEYSIG_GLYPH_POSITIONS = {
     treble: { sharp: [8, 5, 9, 6, 3, 7, 4], flat: [4, 7, 3, 6, 2, 5, 1] },
@@ -1641,14 +1632,14 @@
       { heading: 'Flats' }, ...[-1, -2, -3, -4, -5, -6, -7].map(tile),
     ], onPick, { cls: 'keysig-menu' });
   }
-  // The song's own key: one of the 24 the repertoire uses (chords.KEYS on the
+  // The song's own key: one of the 24 the repertoire uses (keys.KEYS on the
   // server, static/keys.js), or none. A key typed before the menu existed
   // still shows as it is.
   const SONG_MAJOR_KEYS = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
   const SONG_MINOR_KEYS = ['Cm', 'C#m', 'Dm', 'Ebm', 'Em', 'Fm', 'F#m', 'Gm', 'G#m', 'Am', 'Bbm', 'Bm'];
   function prettyKey(key) { return String(key).replace(/^([A-G])#/, '$1♯').replace(/^([A-G])b/, '$1♭'); }
   function songKeyButton(get, onPick) {
-    const tile = k => ({ value: k, title: k ? prettyKey(k) : 'No key', text: k ? prettyKey(k) : '—', on: k === (get() || '') });
+    const tile = k => ({ value: k, title: k ? prettyKey(k) : 'No key', text: k ? prettyKey(k) : '-', on: k === (get() || '') });
     return menuButton(() => ({ label: get() ? prettyKey(get()) : 'No key', title: 'The song’s key (click to change)' }),
       btn => openTileMenu(btn, [
         { heading: 'Major' }, ...SONG_MAJOR_KEYS.map(tile),
@@ -2442,7 +2433,7 @@
     const positionsPx = [];
     bars.forEach((b, bi) => {
       let px = bi * barW;
-      b.forEach(c => { positionsPx.push(px); px += cellWidths[positionsPx.length - 1]; });
+      b.forEach(() => { positionsPx.push(px); px += cellWidths[positionsPx.length - 1]; });
     });
     const headW = h * 0.33;
     // 0.68em matches this font's own combined note glyphs (e.g. metNoteQuarterUp
@@ -3566,14 +3557,6 @@
     setChainNote(el, addr, pitch, Math.abs(steps) === 7 ? shown.accidental : null);
     return true;
   }
-  // Sets the accidental as drawn, or back to the key's own when it's already set.
-  function toggleAccidental(el, addr, accidental) {
-    const cell = cellAt(el, addr);
-    if (!cell || cell.type !== 'note') return false;
-    const shown = displayedStaffNote(el, cell);
-    setChainNote(el, addr, shown.pitch, shown.accidental === accidental ? null : accidental);
-    return true;
-  }
 
   // A plain cell's new length, if it fits before the barline. A tuplet
   // slot's goes through setTupletSlotDuration.
@@ -3684,12 +3667,6 @@
   function isSlurred(el, addr) {
     const k = cellPlaces(el.cells).findIndex(p => p.idx === addr.idx && p.subIdx === addr.subIdx);
     return slurSpans(el.cells).some(sp => sp.from <= k && k <= sp.to);
-  }
-  function toggleArticulation(el, addr, kind) {
-    const cell = cellAt(el, addr);
-    if (!cell || cell.type !== 'note') return false;
-    toggleCellArticulation(cell, kind);
-    return true;
   }
   // The chord symbol over `addr`, typed as it should read now (on a
   // transposed sheet it's stored back in the original key); '' removes it.
@@ -5024,7 +5001,7 @@
     { keys: '?', label: 'Show/hide the shortcuts',
       match: e => !e.metaKey && !e.ctrlKey && e.key === '?', run: () => { staffEditorHelp.hidden = !staffEditorHelp.hidden; } },
     // Keys only.
-    { keys: 'A–G', label: 'Make the selected cell a note and move on (on a staff: at that pitch, nearest the note before)',
+    { keys: 'A-G', label: 'Make the selected cell a note and move on (on a staff: at that pitch, nearest the note before)',
       match: e => plain(e) && !e.shiftKey && /^[a-g]$/i.test(e.key), run: e => typeLetter(e.key.toUpperCase()) },
     { keys: '↑ ↓', label: 'Selected notes up/down a semitone', staffOnly: true,
       match: e => plain(e) && !e.shiftKey && upDown(e),
@@ -5449,7 +5426,7 @@
       box.appendChild(a);
     });
     if (!box.firstChild) {
-      box.appendChild(mk('div', 'eb-hint', viewerMQ.matches ? 'No links yet.' : 'Add links in Edit mode.'));
+      box.appendChild(mk('div', 'eb-hint', viewerMQ.matches || !config.canEdit ? 'No links yet.' : 'Add links in Edit mode.'));
     }
   }
   /* ---------- versions ---------- */
@@ -5512,9 +5489,7 @@
       try {
         await store.save('sheets', id, copy);
       } catch (err) {
-        alert(store.onServer
-          ? 'Couldn’t save your version.'
-          : 'Couldn’t save your version in this browser (storage full or blocked).');
+        await showMessage('Couldn’t save your version.', store.onServer ? '' : 'This browser’s storage is full or blocked.');
         return;
       }
       location.href = `/draft#${encodeURIComponent(id)}`;
@@ -5534,11 +5509,11 @@
       try {
         await store.save('sheets', leadsheetId, model);
         const resp = await fetch(`/me/sheets/${encodeURIComponent(leadsheetId)}/replace-original`, { method: 'POST' });
-        if (!resp.ok) throw new Error((await resp.text()) || resp.status);
+        if (!resp.ok) throw new Error(resp.status);
         dirty = false;
         location.href = `/sheets/${encodeURIComponent((await resp.json()).id)}`;
       } catch (err) {
-        alert(`Couldn’t replace the original: ${err.message}`);
+        await showMessage('Couldn’t replace the original.', 'Reload the page and try again.');
       }
     });
   }
@@ -5609,7 +5584,8 @@
     return (shareFontCss = faces.join(''));
   }
 
-  function sheetSvgMarkup(fontCss) {
+  // On white paper like the print stylesheet's, or as it is on the page.
+  function sheetSvgMarkup(fontCss, { whitePaper = true } = {}) {
     const src = document.getElementById('sheet-svg');
     const clone = src.cloneNode(true);
     const srcEls = src.querySelectorAll('*');
@@ -5618,10 +5594,13 @@
       const cs = getComputedStyle(el);
       cloneEls[i].setAttribute('style', SHARE_STYLE_PROPS.map(p => `${p}:${cs.getPropertyValue(p)}`).join(';'));
     });
-    // Same clean-up as the print stylesheet: no editing chrome, white paper.
+    // Same clean-up as the print stylesheet: no editing chrome.
     clone.querySelectorAll(SHARE_DROP).forEach(n => n.remove());
     clone.querySelectorAll('.el-chord-slot').forEach(n => { n.style.fill = 'none'; n.style.stroke = 'none'; });
-    clone.querySelectorAll('.page-bg, .el-title-box-fill').forEach(n => { n.style.fill = '#fff'; n.style.stroke = 'none'; });
+    clone.querySelectorAll('.page-bg, .el-title-box-fill').forEach(n => {
+      if (whitePaper) n.style.fill = '#fff';
+      n.style.stroke = 'none';
+    });
     clone.removeAttribute('id');
     clone.removeAttribute('class');
     clone.setAttribute('width', PAGE_W);
@@ -5809,7 +5788,6 @@
     }
   });
   document.getElementById('viewer-share').hidden = !canShareFiles;
-  loadShareFontCss().catch(() => {});
 
   // Entering the viewer (on load, or when a rotate/resize crosses the
   // breakpoint) drops any selection and closes the editing popups; leaving it
@@ -5829,6 +5807,8 @@
       b.classList.toggle('eb-btn--on', b.dataset.mode === mode);
     });
     transposeState.pickerOpen = on;
+    // Ready before the phone viewer's PDF and Share buttons are tapped.
+    if (viewerMQ.matches) loadShareFontCss().catch(() => {});
     if (!on) return;
     // Practice mode has no chevron on the Transpose box, so it's always open.
     const trToggle = document.getElementById('transpose-toggle');
@@ -5861,17 +5841,19 @@
   // click outside the box or Esc. `detail` is a quieter line under the
   // question; `danger` colours the OK button red. With `input` it asks for
   // a line of text instead and resolves that (trimmed, never empty) on OK.
+  // `canCancel: false` leaves out Cancel, for showMessage.
   const confirmModal = document.getElementById('confirm-modal');
   const confirmOk = document.getElementById('confirm-ok');
   const confirmInput = document.getElementById('confirm-input');
   let confirmAnswer = null;
-  function askConfirm(text, okLabel, { detail = '', danger = false, input = null } = {}) {
+  function askConfirm(text, okLabel, { detail = '', danger = false, input = null, canCancel = true } = {}) {
     document.getElementById('confirm-text').textContent = text;
     const detailEl = document.getElementById('confirm-detail');
     detailEl.textContent = detail;
     detailEl.hidden = !detail;
     confirmOk.textContent = okLabel;
     confirmOk.classList.toggle('danger', danger);
+    document.getElementById('confirm-cancel').hidden = !canCancel;
     confirmInput.hidden = !input;
     confirmInput.value = (input && input.value) || '';
     confirmInput.placeholder = (input && input.placeholder) || '';
@@ -5879,6 +5861,10 @@
     confirmModal.hidden = false;
     (input ? confirmInput : confirmOk).focus();
     return new Promise(resolve => { confirmAnswer = resolve; });
+  }
+  // The same dialog just saying something: what went wrong.
+  function showMessage(text, detail = '') {
+    return askConfirm(text, 'OK', { detail, canCancel: false });
   }
   function answerConfirm(ok) {
     if (ok && !confirmInput.hidden) {
@@ -5906,25 +5892,24 @@
     const files = config.arrangementFiles || 0;
     const detail = files ? `Its ${files} arrangement file${files === 1 ? '' : 's'} will be deleted too.` : '';
     if (!await askConfirm(`Delete "${shownTitle(model).trim()}"?`, 'Delete', { detail, danger: true })) return;
-    if (config.storage === 'local') {
-      await window.leadsheetStore.remove('sheets', leadsheetId);
-      dirty = false;
-      location.href = config.afterDeleteUrl;
+    try {
+      if (config.storage === 'local') {
+        await window.leadsheetStore.remove('sheets', leadsheetId);
+      } else if (config.deleteUrl) { // none for a new sheet that was never saved
+        const resp = await fetch(config.deleteUrl, { method: 'POST' });
+        if (!resp.ok) throw new Error(resp.status);
+      }
+    } catch (err) {
+      await showMessage('Couldn’t delete the sheet.', 'Reload the page and try again.');
       return;
     }
-    if (!config.deleteUrl) { // a new sheet that was never saved
-      dirty = false;
-      location.href = config.afterDeleteUrl;
-      return;
-    }
-    const resp = await fetch(config.deleteUrl, { method: 'POST' });
-    if (resp.ok) { dirty = false; location.href = config.afterDeleteUrl; }
-    else alert('Failed to delete: ' + await resp.text());
+    dirty = false;
+    location.href = config.afterDeleteUrl;
   });
 
   /* ---------- setlist PDF ---------- */
-  // The setlist page (setlist.html) loads this script with the editor's
-  // markup hidden, and uses the same drawing to make one PDF of the setlist:
+  // The setlist's page (static/setlist-pdf.js) loads this script with the
+  // editor's markup hidden, and uses the same drawing for one PDF of the setlist:
   // a page listing it, then every sheet in order. `plan` is built on that
   // page: each sheet plus how far to transpose it and whether to spell it
   // with flats.
@@ -6049,7 +6034,7 @@
     window.buildLeadSheetBundle = buildLeadSheetBundle;
     // Live mode shows the sheets on screen instead: one page's sheet as
     // standalone SVG markup (the page's own CSS has the fonts).
-    window.renderLeadSheetMarkup = page => { showBundlePage(page); return sheetSvgMarkup(''); };
+    window.renderLeadSheetMarkup = page => { showBundlePage(page); return sheetSvgMarkup('', { whitePaper: false }); };
     return;
   }
 

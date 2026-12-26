@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Link is expired{% endblock %}
+{% block head %}<meta name="robots" content="noindex, nofollow" />{% endblock %}
+{% block content %}
+{# Every dead link: a share link that was turned off, something deleted, an
+   address with a typo, or what a visitor may not see (app.py, http_error). #}
+<div class="not-found">
+  <h1>Link is expired</h1>
+</div>
+{% endblock %}

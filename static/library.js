@@ -369,7 +369,7 @@
   }
 
   window.Library = {
-    readOnly, load, fold, byTitle, docOf, songOf, versionsOf, keyOf, connectNew, addSongFor,
+    readOnly, load, docOf, songOf, versionsOf, keyOf, connectNew, addSongFor,
     belongingsOf, removeSong,
     lyricsOfSheet, practiceLinks, sheetHref, lyricsHref,
     card, section, sections, renderSections, wireSearch, reloadOnReturn, NO_SONGS,

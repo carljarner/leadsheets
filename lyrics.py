@@ -13,8 +13,9 @@ right column starts, typed with Cmd+Enter. Only that structure is stored --
 never HTML.
 """
 
-import chords
-from sheets import MAX_TEXT as MAX_FIELD
+import keys
+from errors import Refused
+from sheets import clean_text
 
 BLOCK_TYPES = ("section", "line", "break")
 HIGHLIGHTS = ("blue", "red")
@@ -27,11 +28,11 @@ MAX_PDF_TEXT = 30_000
 
 def _clean_blocks(blocks) -> list[dict]:
     if not isinstance(blocks, list) or len(blocks) > MAX_BLOCKS:
-        raise ValueError("Malformed lyrics.")
+        raise Refused("Malformed lyrics.")
     cleaned = []
     for block in blocks:
         if not isinstance(block, dict) or block.get("type") not in BLOCK_TYPES:
-            raise ValueError("Malformed lyrics.")
+            raise Refused("Malformed lyrics.")
         if block["type"] == "break":
             # There are only two columns, so only the first break counts.
             if not any(b["type"] == "break" for b in cleaned):
@@ -39,14 +40,14 @@ def _clean_blocks(blocks) -> list[dict]:
             continue
         runs = block.get("runs", [])
         if not isinstance(runs, list):
-            raise ValueError("Malformed lyrics.")
+            raise Refused("Malformed lyrics.")
         clean_runs = []
         for run in runs:
             if not isinstance(run, dict) or not isinstance(run.get("text"), str):
-                raise ValueError("Malformed lyrics.")
+                raise Refused("Malformed lyrics.")
             hl = run.get("hl")
             if hl is not None and hl not in HIGHLIGHTS:
-                raise ValueError("Malformed lyrics.")
+                raise Refused("Malformed lyrics.")
             text = run["text"].replace("\n", " ")[:MAX_TEXT]
             if not text:
                 continue
@@ -61,14 +62,14 @@ def _clean_blocks(blocks) -> list[dict]:
 
 def clean(doc: dict) -> dict:
     """The lyrics as stored: only the fields the editor owns, checked.
-    Raises ValueError with a message for the page."""
-    title = str(doc.get("title") or "").strip()[:MAX_FIELD]
+    Raises Refused."""
+    title = clean_text(doc.get("title"))
     if not title:
-        raise ValueError("Title can't be empty.")
+        raise Refused("Title can't be empty.")
     return {
         "title": title,
-        "artist": str(doc.get("artist") or "").strip()[:MAX_FIELD],
-        "key": chords.clean_key(doc.get("key")),
+        "artist": clean_text(doc.get("artist")),
+        "key": keys.clean_key(doc.get("key")),
         "blocks": _clean_blocks(doc.get("blocks", [])),
     }
 
@@ -78,21 +79,19 @@ def as_played(doc: dict, sheet_key, row_key) -> dict:
     sheet's own, when the row's no longer fits it), with how many semitones
     that is from the lyrics' own key, for the arrow. The same as loadSongs
     in static/live.js."""
-    read = chords.read_key(sheet_key)
+    read = keys.read_key(sheet_key)
     if read:
-        fits = row_key in chords.KEYS and chords.parse_key(row_key)[1] == read[1]
-        key = row_key if fits else chords.key_name(*read)
+        fits = row_key in keys.KEYS and keys.read_key(row_key)[1] == read[1]
+        key = row_key if fits else keys.key_name(*read)
     else:
         key = str(sheet_key or "").strip()
     if not key:
         return doc
-    own, played = chords.read_key(doc.get("key")), chords.read_key(key)
-    semitones = (chords.major_pc(*played) - chords.major_pc(*own)) % 12 if own and played else 0
-    return dict(doc, key=key, semitones=semitones - 12 if semitones > 6 else semitones)
+    return dict(doc, key=key, semitones=keys.semitones_between(doc.get("key"), key))
 
 
 def clean_for_pdf(doc: dict) -> dict:
     cleaned = clean(doc)
     if sum(len(run["text"]) for block in cleaned["blocks"] for run in block["runs"]) > MAX_PDF_TEXT:
-        raise ValueError("The lyrics are too long for a PDF.")
+        raise Refused("The lyrics are too long for a PDF.")
     return cleaned

@@ -1,6 +1,8 @@
 ---
 paths:
   - "repertoire.py"
+  - "library.py"
+  - "routes/repertoire.py"
   - "static/library.js"
   - "static/library.css"
   - "static/repertoire.js"
@@ -43,8 +45,9 @@ admin's.
 - **`Library.load()`** gives `{songs, sheets, versions, lyrics}`, connects
   what's undecided and stores that with `saveQuietly` (not an edit, so no new
   timestamps). `sheets` are originals only; a version belongs to its
-  original's song. The page sets `window.LIBRARY` first (`_library()` in
-  `app.py`): the archive, and for a viewer the whole library with `readOnly`.
+  original's song. The page sets `window.LIBRARY` first
+  (`library.for_page`): the archive, and for a viewer the whole library with
+  `readOnly`.
 - **Sections** (Lyrics, Lead Sheets, Arrangements): Repertoire, Missing, and
   Not connected, which only shows when there is something in it.
 - **The key** of a song with a lead sheet is the sheet's (`Library.keyOf`), so
@@ -53,9 +56,12 @@ admin's.
   the lead sheet's id or the song's own (`ARRANGEMENT_FILES`, null for a
   visitor, who gets no such column); `/arrangements#<id>` opens that card.
   James Band's cover and year columns were left out on purpose.
-- **`library.css`** holds every style for these pages, the lyrics editor and
-  live mode. `style.css` goes to MatRevy, so nothing for them belongs there.
-- **`ui.js`** closes every `.modal-overlay` on Escape and outside clicks. Only
-  load it on pages without modal handlers of their own.
+- **`library.css`** holds every style for the site's own pages, in sections
+  by page. `style.css` goes to MatRevy, so nothing for them belongs there.
+- **`ui.js`** (`window.UI`): `toast`, `toastNext` (shown by the next page,
+  for a message right before a reload), `autosave`, `download`, `closeModal`. It
+  closes every `.modal-overlay` on Escape, an outside click and
+  `.modal-cancel`, except those with `data-manual-close`. The editor has
+  its own modal handling, so sheet pages don't load it.
 - `repertoire.lyrics_of_sheet` (share links) and `Library.lyricsOfSheet` must
   agree, as must `repertoire.fold` and `Library.fold`.

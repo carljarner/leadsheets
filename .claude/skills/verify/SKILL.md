@@ -56,6 +56,10 @@ change touches gig pages. Probe the API with
 
 ## Gotchas
 
+- Safari's engine (`pw.webkit`) only starts from the Playwright copy that
+  matches the installed WebKit (`ls ~/Library/Caches/ms-playwright`). In
+  December 2026 that was `_npx/e41f203b7505f1fb`. On plain http it logs
+  "Prefetch request denied", which is fine.
 - Open contexts with `reducedMotion: 'reduce'`. Otherwise the cross-fade
   between pages stops headless Chromium's animation frames after a link is
   followed, and every later click times out.

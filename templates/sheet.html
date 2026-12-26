@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block title %}{{ sheet.title }}{% endblock %}
 {% block container_class %}container--full{% endblock %}
+{% block head %}{% include "_music_fonts.html" %}{% endblock %}
 {% block content %}
 <p class="no-print"><a class="back" href="{{ back.href }}">&larr; {{ back.label }}</a></p>
 
@@ -9,11 +10,11 @@
 
 {% block scripts %}
 <script>
-  window.LEADSHEET_CONFIG = {{ config_json|safe }};
-  const initialSheet = {{ sheet_json|safe }};
+  window.LEADSHEET_CONFIG = {{ config|tojson }};
+  const initialSheet = {{ sheet|tojson }};
   // Empty for a new sheet until its first save (config.createUrl).
   let leadsheetId = "{{ sheet.id }}";
 </script>
-<script src="/static/user-store.js?v={{ static_version }}"></script>
-<script src="/static/leadsheet-editor.js?v={{ static_version }}"></script>
+<script src="{{ static('user-store.js') }}"></script>
+<script src="{{ static('leadsheet-editor.js') }}"></script>
 {% endblock %}

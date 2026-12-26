@@ -5,8 +5,8 @@
 {# The repertoire's lead sheets, drawn by static/library.js. New songs are
    added under Repertoire, so there's no + here. A viewer sees
    the admin's (read-only), then their own sheets. #}
-{% set admin = request.session.get('role') == 'admin' %}
-{% set viewer = request.session.get('role') == 'viewer' %}
+{% set admin = role == 'admin' %}
+{% set viewer = role == 'viewer' %}
 <div class="setlists-toolbar leadsheets-toolbar">
   <h1>Lead Sheets</h1>
   <input type="search" id="library-search" class="leadsheets-search" placeholder="Search title or artist" aria-label="Search lead sheets" autocomplete="off" />
@@ -20,26 +20,20 @@
 {% endblock %}
 
 {% block scripts %}
-<script>window.LIBRARY = {{ library_json|safe }};</script>
-<script src="/static/user-store.js?v={{ static_version }}"></script>
-<script src="/static/keys.js?v={{ static_version }}"></script>
-<script src="/static/library.js?v={{ static_version }}"></script>
+<script>window.LIBRARY = {{ library|tojson }};</script>
+<script src="{{ static('ui.js') }}"></script>
+<script src="{{ static('user-store.js') }}"></script>
+<script src="{{ static('keys.js') }}"></script>
+<script src="{{ static('library.js') }}"></script>
 <script>
   (async function () {
-    const store = window.leadsheetStore;
     Library.reloadOnReturn();
     const filter = Library.wireSearch(document.getElementById('library-search'), document.getElementById('library-search-empty'));
-    if (document.getElementById('backup-export')) {
-      store.wireBackupButtons(
-        document.getElementById('backup-export'),
-        document.getElementById('backup-import'),
-        () => location.reload(),
-      );
-    }
     Library.renderSections(document.getElementById('library'), await Library.load(), 'sheet');
 
     {% if viewer %}
     // A viewer's own sheets, in their browser. Versions live under their song.
+    const store = window.leadsheetStore;
     await store.forgetLostOriginals(window.LIBRARY.archive.map(s => s.id));
     const mine = (await store.list('sheets')).filter(s => !s.based_on);
     if (mine.length) {

@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block title %}Setlist{% endblock %}
+{% block container_class %}container--full{% endblock %}
+{% block content %}
+<a href="/setlist" class="back-link">&larr; Setlists</a>
+<div class="setlist-head">
+  <h1 id="gig-name"></h1>
+  <p id="gig-meta" class="muted"></p>
+</div>
+
+<div class="setlist-layout">
+  <div class="setlist-layout__side">
+    <div class="top-box top-box--picker">
+      <div class="top-box__header">
+        <h2>Choose songs</h2>
+        <input type="search" id="sheet-search" class="top-box__search" placeholder="Search…" autocomplete="off" />
+      </div>
+      <ul id="sheet-pick-list" class="pick-list"></ul>
+    </div>
+
+    {% if role != 'admin' %}
+    {% include "_backup.html" %}
+    {% endif %}
+  </div>
+
+  <div class="setlist-layout__main">
+    {# The same box as on the setlist's page (setlist_view.html), with View
+       just where Edit is there. #}
+    <div class="gig-songs-view">
+      <div class="top-box__header">
+        <h2>Setlist</h2>
+        <a id="setlist-view" class="button-link btn-small" href="/setlist/view">View</a>
+      </div>
+      <div class="setlist-wrap">
+        <table class="setlist-table">
+          <thead>
+            <tr>
+              <th></th>
+              <th id="title-header">Title</th>
+              <th>Artist</th>
+              <th>Key</th>
+              <th>Transposed</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="setlist-body"></tbody>
+          <tbody>
+            <tr class="drop-tail" id="setlist-drop-tail"><td colspan="6"></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="setlist-break-source" id="break-source" draggable="true" title="Drag into the setlist to mark a pause between sets">
+      <span class="setlist-break-source__line"></span>
+      <span class="setlist-break-source__label">Drag in a pause between sets</span>
+      <span class="setlist-break-source__line"></span>
+    </div>
+
+    <div class="form-actions setlist-actions">
+      <button type="button" id="setlist-delete" class="btn-small danger">Delete</button>
+    </div>
+  </div>
+</div>
+
+<div id="delete-modal" class="modal-overlay" hidden>
+  <div class="modal-box modal-box--centered modal-box--confirm" role="dialog" aria-modal="true" aria-labelledby="delete-text">
+    <p id="delete-text"></p>
+    <div class="modal-actions">
+      <button type="button" class="btn-small modal-cancel">Cancel</button>
+      <button type="button" id="delete-ok" class="danger btn-small">Delete</button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>window.LIBRARY = {{ library|tojson }};</script>
+<script src="{{ static('ui.js') }}"></script>
+<script src="{{ static('user-store.js') }}"></script>
+<script src="{{ static('keys.js') }}"></script>
+<script src="{{ static('setlists.js') }}"></script>
+<script src="{{ static('setlist-edit.js') }}"></script>
+{% endblock %}

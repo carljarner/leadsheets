@@ -1,7 +1,6 @@
-"""Arrangements: sheet music (PDF / MuseScore) kept with each of the
-admin's sheets, in named folders, so one song can hold
-several versions ("MatRevy 26 - 0.5 op", "Big band", ...). The admin's
-alone, like the archive.
+"""Arrangements: sheet music (PDF / MuseScore) kept with each of the admin's
+sheets, in named folders, so one song can hold several versions ("MatRevy 26
+- 0.5 op", "Big band", ...). The admin's alone, like the archive.
 
 There is no card to create: every sheet has one. Its files go when the
 sheet is deleted, and follow a sheet that gets a new id (move). A repertoire
@@ -12,15 +11,14 @@ then they move to the sheet (app.py, me_save). Per sheet (or such a song):
     DATA_DIR/arrangements/<sheet_id>/<file_id>.<ext>
 """
 
-import json
 import re
 import secrets
 import shutil
 import threading
-from datetime import datetime, timezone
 from pathlib import Path
 
 import data_store
+from errors import NotFound, Refused
 from sheets import ID_RE
 
 ARRANGEMENTS_DIR = "arrangements"
@@ -41,30 +39,25 @@ def _root() -> Path:
 def _dir(sheet_id: str) -> Path:
     # Ids are slugs; anything else can't name a sheet (and can't escape the folder).
     if not ID_RE.fullmatch(sheet_id or ""):
-        raise KeyError(sheet_id)
+        raise NotFound(sheet_id)
     return _root() / sheet_id
 
 
 def _check_id(value: str) -> str:
     if not HEX_ID_RE.fullmatch(value or ""):
-        raise KeyError(value)
+        raise NotFound(value)
     return value
-
-
-def _now() -> str:
-    return datetime.now(timezone.utc).isoformat()
 
 
 def _name(value) -> str:
     name = " ".join(str(value or "").split())[:MAX_NAME]
     if not name:
-        raise ValueError("Give it a name.")
+        raise Refused("Give it a name.")
     return name
 
 
 def _read(sheet_id: str) -> dict:
-    path = _dir(sheet_id) / "index.json"
-    return json.loads(path.read_text()) if path.exists() else {"folders": []}
+    return data_store.load_json(_dir(sheet_id) / "index.json", {"folders": []})
 
 
 def _write(sheet_id: str, index: dict) -> None:
@@ -75,7 +68,7 @@ def _folder(index: dict, folder_id: str) -> dict:
     for folder in index["folders"]:
         if folder["id"] == folder_id:
             return folder
-    raise KeyError(folder_id)
+    raise NotFound(folder_id)
 
 
 def _file(index: dict, file_id: str) -> tuple[dict, dict]:
@@ -83,16 +76,14 @@ def _file(index: dict, file_id: str) -> tuple[dict, dict]:
         for f in folder["files"]:
             if f["id"] == file_id:
                 return folder, f
-    raise KeyError(file_id)
+    raise NotFound(file_id)
 
 
 def list_all() -> dict[str, list[dict]]:
     """Every sheet's folders, by sheet id."""
-    if not _root().exists():
-        return {}
     return {
-        p.parent.name: json.loads(p.read_text())["folders"]
-        for p in _root().glob("*/index.json")
+        path.parent.name: index["folders"]
+        for path in _root().glob("*/index.json") if (index := data_store.load_json(path))
     }
 
 
@@ -109,8 +100,8 @@ def add_folder(sheet_id: str, name) -> dict:
     with _lock:
         index = _read(sheet_id)
         if any(f["name"].casefold() == name.casefold() for f in index["folders"]):
-            raise ValueError(f'There is already a folder called "{name}".')
-        folder = {"id": secrets.token_hex(8), "name": name, "created_at": _now(), "files": []}
+            raise Refused(f'There is already a folder called "{name}".')
+        folder = {"id": secrets.token_hex(8), "name": name, "created_at": data_store.now(), "files": []}
         index["folders"].append(folder)
         _write(sheet_id, index)
     return folder
@@ -122,7 +113,7 @@ def rename_folder(sheet_id: str, folder_id: str, name) -> dict:
         index = _read(sheet_id)
         folder = _folder(index, _check_id(folder_id))
         if any(f is not folder and f["name"].casefold() == name.casefold() for f in index["folders"]):
-            raise ValueError(f'There is already a folder called "{name}".')
+            raise Refused(f'There is already a folder called "{name}".')
         folder["name"] = name
         _write(sheet_id, index)
     return folder
@@ -143,20 +134,20 @@ def split_name(filename: str) -> tuple[str, str]:
     stem, _, ext = str(filename or "").rpartition(".")
     ext = ext.lower()
     if not stem or ext not in ALLOWED_EXTS:
-        raise ValueError("Only .pdf, .mscz and .mscx files can be uploaded.")
+        raise Refused("Only .pdf, .mscz and .mscx files can be uploaded.")
     return _name(stem), ext
 
 
 def add_file(sheet_id: str, folder_id: str, filename: str, data: bytes) -> dict:
     name, ext = split_name(filename)
     if len(data) > MAX_FILE_BYTES:
-        raise ValueError(f"The file is too large (max {MAX_FILE_BYTES // (1024 * 1024)} MB).")
+        raise Refused(f"The file is too large (max {MAX_FILE_BYTES // (1024 * 1024)} MB).")
     if not data:
-        raise ValueError("The file is empty.")
+        raise Refused("The file is empty.")
     with _lock:
         index = _read(sheet_id)
         folder = _folder(index, _check_id(folder_id))
-        record = {"id": secrets.token_hex(8), "name": name, "ext": ext, "size": len(data), "uploaded_at": _now()}
+        record = {"id": secrets.token_hex(8), "name": name, "ext": ext, "size": len(data), "uploaded_at": data_store.now()}
         data_store.write_bytes(_dir(sheet_id) / f"{record['id']}.{ext}", data)
         folder["files"].append(record)
         _write(sheet_id, index)
@@ -168,7 +159,7 @@ def get_file(sheet_id: str, file_id: str) -> tuple[dict, Path]:
     _, record = _file(_read(sheet_id), _check_id(file_id))
     path = _dir(sheet_id) / f"{record['id']}.{record['ext']}"
     if not path.exists():
-        raise KeyError(file_id)
+        raise NotFound(file_id)
     return record, path
 
 
@@ -195,8 +186,8 @@ def delete_file(sheet_id: str, file_id: str) -> None:
 def move(from_id: str, to_id: str) -> None:
     """The arrangements of a sheet that moves into the archive as `to_id`
     (own_sheets.py), or of a repertoire song that gets the lead sheet
-    `to_id`. They're added to what `to_id` has;
-    a folder whose name is taken there gets " (2)", " (3)", ..."""
+    `to_id`. They're added to what `to_id` has; a folder whose name is taken
+    there gets " (2)", " (3)", ..."""
     with _lock:
         source = _read(from_id)
         if not source["folders"]:

@@ -4,6 +4,7 @@
 {% block page_nav %}{% endblock %}
 {% block container_class %}live-container{% endblock %}
 {% import "_setlist_pdf.html" as pdf %}
+{% block head %}{% include "_music_fonts.html" %}{% endblock %}
 {% block content %}
 {# A setlist on stage (static/live.js): its charts or lyrics one song at a
    time, with the setlist alongside. #}
@@ -19,7 +20,7 @@
   </header>
   <div class="live__backdrop" id="live-backdrop" hidden></div>
   <aside class="live__side" id="live-side">
-    <a id="live-back" class="back-link live__back" href="{{ shared.home if shared else '/setlist' }}">‹ Setlist</a>
+    <a id="live-back" class="back-link live__back" href="{{ shared.base if shared else '/setlist' }}">&larr; Setlist</a>
     <div class="live__gig">
       <div class="live__venue" id="live-name"></div>
       <div class="live__date muted" id="live-date"></div>
@@ -47,11 +48,14 @@
 
 {% block scripts %}
 <script>
-  window.LIBRARY = {{ library_json|safe }};
-  {% if shared_json %}window.SHARED_GIG = {{ shared_json|safe }};{% endif %}
+  window.LIBRARY = {{ library|tojson }};
+  {% if shared %}window.SHARED_GIG = {{ shared|tojson }};{% endif %}
 </script>
-{{ pdf.scripts(sheet_json) }}
-<script src="/static/library.js?v={{ static_version }}"></script>
-<script src="/static/lyrics-render.js?v={{ static_version }}"></script>
-<script src="/static/live.js?v={{ static_version }}"></script>
+{{ pdf.bundle_editor() }}
+<script src="{{ static('user-store.js') }}"></script>
+<script src="{{ static('keys.js') }}"></script>
+<script src="{{ static('setlists.js') }}"></script>
+<script src="{{ static('library.js') }}"></script>
+<script src="{{ static('lyrics-render.js') }}"></script>
+<script src="{{ static('live.js') }}"></script>
 {% endblock %}

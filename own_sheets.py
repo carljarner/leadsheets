@@ -12,6 +12,7 @@ import arrangements
 import repertoire
 import sheets
 import user_store
+from errors import NotFound, Refused
 
 
 def settle(user: str) -> None:
@@ -30,11 +31,11 @@ def settle(user: str) -> None:
 
 def replace_original(user: str, version_id: str) -> str:
     """The version takes its original's place in the archive, without its
-    version name. Returns the original's id; KeyError when either is gone."""
+    version name. Returns the original's id; NotFound when either is gone."""
     doc = user_store.get_doc(user, "sheets", version_id)
     based_on = doc.get("based_on") or {}
     if based_on.get("source") == "local":
-        raise KeyError(based_on.get("id"))
+        raise NotFound(based_on.get("id"))
     sheet = sheets.update_leadsheet(based_on.get("id"), doc)
     _follow(user, version_id, sheet)
     return sheet["id"]
@@ -46,7 +47,7 @@ def _original_exists(user: str, based_on: dict) -> bool:
             user_store.get_doc(user, "sheets", based_on.get("id"))
         else:
             sheets.get_leadsheet(based_on.get("id"))
-    except KeyError:
+    except NotFound:
         return False
     return True
 
@@ -60,7 +61,7 @@ def _add(user: str, doc: dict) -> None:
         title = f"{title} ({name})"
     try:
         sheet = sheets.add_leadsheet(dict(doc, title=title))
-    except (ValueError, TypeError):
+    except Refused:
         return  # not a proper sheet: it stays where it is
     _follow(user, doc["id"], sheet)
 

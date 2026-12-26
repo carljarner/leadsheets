@@ -22,7 +22,7 @@
     <div id="arr-modal-fields"></div>
     <p id="arr-modal-error" class="arr-modal-error" hidden></p>
     <div class="modal-actions">
-      <button type="button" id="arr-modal-cancel" class="btn-small">Cancel</button>
+      <button type="button" class="btn-small modal-cancel">Cancel</button>
       <button type="button" id="arr-modal-ok" class="btn-small">OK</button>
     </div>
   </div>
@@ -31,16 +31,17 @@
 
 {% block scripts %}
 <script>
-  window.LIBRARY = {{ library_json|safe }};
+  window.LIBRARY = {{ library|tojson }};
   window.ARRANGEMENTS = {
-    folders: {{ folders_json|safe }},
+    folders: {{ folders|tojson }},
     maxMb: {{ max_mb }},
     // Viewers only open and download.
     canEdit: {{ 'true' if can_edit else 'false' }},
   };
 </script>
-<script src="/static/user-store.js?v={{ static_version }}"></script>
-<script src="/static/keys.js?v={{ static_version }}"></script>
-<script src="/static/library.js?v={{ static_version }}"></script>
-<script src="/static/arrangements.js?v={{ static_version }}"></script>
+<script src="{{ static('ui.js') }}"></script>
+<script src="{{ static('user-store.js') }}"></script>
+<script src="{{ static('keys.js') }}"></script>
+<script src="{{ static('library.js') }}"></script>
+<script src="{{ static('arrangements.js') }}"></script>
 {% endblock %}

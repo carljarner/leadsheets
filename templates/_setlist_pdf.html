@@ -1,5 +1,6 @@
 {# The setlist's PDFs, made from the Lead sheets button on the setlist's page
-   (static/setlist-pdf.js), and the scripts live mode needs too.
+   (static/setlist-pdf.js), and the editor that draws them, which live mode
+   needs too.
    Imported: {% import "_setlist_pdf.html" as pdf %}. #}
 
 {# The setlist page's Lead sheets button and its menu, as on the James Band
@@ -47,15 +48,13 @@
 </div>
 {% endmacro %}
 
-{# Before the page's own script: the editor in bundle mode, then the PDF code. #}
-{% macro scripts(sheet_json) %}
+{# The editor in bundle mode, which draws sheets instead of opening one. #}
+{% macro bundle_editor() %}
 <script>
   window.LEADSHEET_BUNDLE_PAGE = true;
-  const initialSheet = {{ sheet_json|safe }};
+  // Drawn off screen until the first song is.
+  const initialSheet = { id: '', title: '', artist: '', key: '', elements: [] };
   const leadsheetId = '';
 </script>
-<script src="/static/user-store.js?v={{ static_version }}"></script>
-<script src="/static/leadsheet-editor.js?v={{ static_version }}"></script>
-<script src="/static/keys.js?v={{ static_version }}"></script>
-<script src="/static/setlist-pdf.js?v={{ static_version }}"></script>
+<script src="{{ static('leadsheet-editor.js') }}"></script>
 {% endmacro %}

@@ -13,25 +13,19 @@
 <div id="library" class="library library--lyrics"></div>
 <p id="library-search-empty" class="muted" hidden>Nothing matches your search.</p>
 
-{% if not request.session.get('role') %}{% include "_backup.html" %}{% endif %}
+{% if not role %}{% include "_backup.html" %}{% endif %}
 {% endblock %}
 
 {% block scripts %}
-<script>window.LIBRARY = {{ library_json|safe }};</script>
-<script src="/static/user-store.js?v={{ static_version }}"></script>
-<script src="/static/keys.js?v={{ static_version }}"></script>
-<script src="/static/library.js?v={{ static_version }}"></script>
+<script>window.LIBRARY = {{ library|tojson }};</script>
+<script src="{{ static('ui.js') }}"></script>
+<script src="{{ static('user-store.js') }}"></script>
+<script src="{{ static('keys.js') }}"></script>
+<script src="{{ static('library.js') }}"></script>
 <script>
   (async function () {
     Library.reloadOnReturn();
     const filter = Library.wireSearch(document.getElementById('library-search'), document.getElementById('library-search-empty'));
-    if (document.getElementById('backup-export')) {
-      window.leadsheetStore.wireBackupButtons(
-        document.getElementById('backup-export'),
-        document.getElementById('backup-import'),
-        () => location.reload(),
-      );
-    }
     Library.renderSections(document.getElementById('library'), await Library.load(), 'lyrics');
     filter();
   })();

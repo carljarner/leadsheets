@@ -4,7 +4,7 @@ header like a lead sheet's (static/leadsheet-editor.js, renderSvg): the
 title and artist centred, and the key top right. Then the lyrics in two
 columns, the left one filling first, or up to the column break if there is
 one. Section headings are bold and highlights keep their blue or red.
-Copied from the James Band intern app, which also draws whole gigs with it.
+Copied from the James Band intern app.
 
 Each song starts on a new page; lyrics too long for one page continue in
 the next page's columns.
@@ -12,9 +12,9 @@ the next page's columns.
 Fonts: the header is in MuseJazzText, like the editor's and the lead
 sheets'. reportlab only embeds TrueType, so it uses
 static/fonts/MuseJazzText.ttf, a TrueType conversion of MuseJazzText.otf
-(browsers get that one). The lyrics are in Arial, or Liberation Sans (Arial's metrics,
-installed in the Docker image) on the server; Helvetica if neither is
-there.
+(browsers get that one). The lyrics are in Arial, or Liberation Sans
+(Arial's metrics, installed in the Docker image) on the server; Helvetica if
+neither is there.
 """
 
 from functools import lru_cache
@@ -46,7 +46,7 @@ LEADING = FONT_SIZE * 1.25
 HIGHLIGHTS = {"blue": "#c9e2ff", "red": "#ffcdcd"}
 
 # The lead sheet's header (renderSvg): text 28px from the page's edges,
-# the title, key and singer on one baseline and the artist under them.
+# the title and key on one baseline and the artist under them.
 HEAD_MARGIN = 28 * PX
 HEAD_BASELINE = 47 * PX
 ARTIST_BASELINE = 69 * PX
@@ -187,7 +187,6 @@ class _SongHeader(Flowable):
         title = str(self.song.get("title") or "")
         artist = str(self.song.get("artist") or "")
         key = str(self.song.get("key") or "")
-        singer = str(self.song.get("singer") or "")
         # The title's column is the middle two thirds of the header, as in
         # the editor's grid.
         size = _fitted_size(title, fonts["head"], TITLE_SIZE, (PAGE_W - 2 * SIDE) * 2 / 3)
@@ -199,9 +198,6 @@ class _SongHeader(Flowable):
         if artist:
             canvas.setFont(fonts["head"], ARTIST_SIZE)
             canvas.drawCentredString(PAGE_W / 2, PAGE_H - ARTIST_BASELINE, artist)
-        if singer:
-            canvas.setFont(fonts["head"], KEY_SIZE)
-            canvas.drawString(HEAD_MARGIN, PAGE_H - HEAD_BASELINE, f"Singer: {singer}")
         if key:
             self._draw_key(canvas, fonts, key, int(self.song.get("semitones") or 0))
         canvas.restoreState()
@@ -219,9 +215,9 @@ def _frames(top: float, prefix: str) -> list[Frame]:
 
 def build(songs: list[dict], missing: list[str] = ()) -> bytes:
     """A PDF of `songs` in order: each a lyrics doc's title, artist and
-    blocks, plus the header's key, semitones (for the arrow; 0 for none)
-    and singer (not used here yet). The titles in `missing`, a setlist's
-    songs without lyrics, are listed on a page of their own at the front."""
+    blocks, plus the header's key and semitones (for the arrow; 0 for none).
+    The titles in `missing`, a setlist's songs without lyrics, are listed on
+    a page of their own at the front."""
     buf = BytesIO()
     template = BaseDocTemplate(buf, pagesize=A4, title="Lyrics")
     note = Frame(SIDE, BOTTOM, PAGE_W - 2 * SIDE, PAGE_H - TOP - BOTTOM, id="note",

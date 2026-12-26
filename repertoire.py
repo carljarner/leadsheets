@@ -2,10 +2,10 @@
 other things (user_store.py): one record per song, on the server for the
 admin and in the browser for everyone else.
 
-A song is {id, title, artist, key, sheet, lyrics}. What it's
-connected to is kept here, on the song, and never on the sheet or the
-lyrics: the archive's sheets are read by other sites (/api/sheets), and one
-day by several users with a repertoire each.
+A song is {id, title, artist, key, sheet, lyrics}. What it's connected to is
+kept here, on the song, and never on the sheet or the lyrics: the archive's
+sheets are read by other sites (/api/sheets), and one day by several users
+with a repertoire each.
 
     sheet   {"id", "source": "archive" | "local"}, the song's lead sheet
     lyrics  the id of its lyrics
@@ -13,37 +13,33 @@ day by several users with a repertoire each.
 Absent means it has none, so static/library.js connects one with its title.
 """
 
-import chords
-from sheets import ID_RE, MAX_TEXT
+import keys
+from errors import Refused
+from sheets import ID_RE, clean_text
 
 SOURCES = ("archive", "local")
 
 
-def _text(value) -> str:
-    return str(value or "").strip()[:MAX_TEXT]
-
-
 def _id(value) -> str:
     if not isinstance(value, str) or not ID_RE.fullmatch(value):
-        raise ValueError("Malformed song.")
+        raise Refused("Malformed song.")
     return value
 
 
 def clean(doc: dict) -> dict:
-    """The song as stored: only the fields above, checked. Raises ValueError
-    with a message for the page."""
-    title = _text(doc.get("title"))
+    """The song as stored: only the fields above, checked. Raises Refused."""
+    title = clean_text(doc.get("title"))
     if not title:
-        raise ValueError("Song title can't be empty.")
+        raise Refused("Song title can't be empty.")
     song = {
         "title": title,
-        "artist": _text(doc.get("artist")),
-        "key": chords.clean_key(doc.get("key")),
+        "artist": clean_text(doc.get("artist")),
+        "key": keys.clean_key(doc.get("key")),
     }
     sheet = doc.get("sheet")
     if sheet is not None:
         if not isinstance(sheet, dict) or sheet.get("source") not in SOURCES:
-            raise ValueError("Malformed song.")
+            raise Refused("Malformed song.")
         song["sheet"] = {"id": _id(sheet.get("id")), "source": sheet["source"]}
     if doc.get("lyrics") is not None:
         song["lyrics"] = _id(doc["lyrics"])

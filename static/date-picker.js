@@ -1,6 +1,6 @@
 /* The date picker (_date_picker.html), from the James Band intern app's gig
  * form, in English and with a way back to no date. Dates are "YYYY-MM-DD",
- * or '' for none.
+ * or '' for none. Needs setlists.js, for how they're written.
  */
 (function () {
   function makeDatePicker(picker) {
@@ -11,8 +11,7 @@
     const monthLabel = part('month');
     const grid = part('grid');
     const clearBtn = part('clear');
-    const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July',
-      'August', 'September', 'October', 'November', 'December'];
+    const { MONTHS, dateLabel } = window.Setlists;
 
     function parseISO(value) {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(value || '')) return null;
@@ -25,9 +24,6 @@
       const d = String(date.getDate()).padStart(2, '0');
       return `${y}-${m}-${d}`;
     }
-    function formatDisplay(date) {
-      return `${date.getDate()} ${MONTHS[date.getMonth()]} ${date.getFullYear()}`;
-    }
 
     let selected = null;
     let viewDate = new Date();
@@ -38,7 +34,7 @@
       picker.classList.remove('open');
     }
     function showSelected() {
-      display.textContent = selected ? formatDisplay(selected) : 'No date';
+      display.textContent = selected ? dateLabel(toISO(selected)) : 'No date';
       display.classList.toggle('muted', !selected);
       clearBtn.hidden = !selected;
     }

@@ -1,6 +1,7 @@
 ---
 paths:
   - "arrangements.py"
+  - "routes/arrangements.py"
   - "static/arrangements.js"
   - "templates/arrangements.html"
 ---
@@ -20,8 +21,9 @@ two look alike on purpose. Admin writes; viewers read; a visitor gets 404.
   the raw request body with the name in `?name=`. The size is checked against
   `Content-Length` and again while streaming. PDFs open inline, MuseScore
   files (and `?download=1`) download.
-- **The files belong to the lead sheet**. A repertoire song without one keeps them under its own id;
-  `me_save` moves them once the song is connected to a sheet.
+- **The files belong to the lead sheet**. A repertoire song without one keeps
+  them under its own id; `routes/me.py` moves them once the song is connected
+  to a sheet.
 - **No card is ever created**: every repertoire song has one (sorted into
   Repertoire and Missing by whether it has files), and so has every sheet not
   connected to a song. Versions get no card of their own. A card holds
@@ -29,7 +31,7 @@ two look alike on purpose. Admin writes; viewers read; a visitor gets 404.
 - **Lifecycle**: deleting a sheet (or a song that has its own) deletes its
   folder (`delete_sheet`); a sheet moved into the archive takes its
   arrangements and its place in the repertoire along (`move`; a folder name
-  clash gets " (2)"). Both run from `app.py`, not the page.
+  clash gets " (2)"). Both run on the server, not from the page.
 - **The page** gets the library (`library.md`) and every folder as JSON; each write answers
   with what changed, so nothing is fetched again. Built with
   `createElement`/`textContent` only.

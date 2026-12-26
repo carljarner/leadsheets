@@ -70,7 +70,10 @@ setlist pages for PDFs, and **copied unchanged into MatRevy**
   `{pages:[{sheet, semitones, flats}], sets, subtitle, filename}` → a PDF
   `File`. Pages that carry a `set` number get a "Set 1", "Set 2" page before
   each set. MatRevy calls it too, so keep the signature. Live mode uses
-  `window.renderLeadSheetMarkup(page)` → one page as SVG markup.
+  `window.renderLeadSheetMarkup(page)` → one page as SVG markup, on the
+  off-white paper of the screen; the PDFs are on white (`whitePaper`).
+- **Messages**: `showMessage(text, detail)` is the confirm dialog with only
+  OK. Never `alert()`, and never `UI.toast`, which MatRevy doesn't have.
 - **Replace original** (admin, on a version of an archive sheet): saves the
   version, then `POST /me/sheets/<id>/replace-original`, where the server
   overwrites the original and repoints the setlists (`own_sheets.py`).

@@ -4,11 +4,11 @@
 {% block content %}
 {# The lyrics editor (static/lyrics-editor.js), which loads the user's own
    lyrics by the id in the URL's #fragment. A viewer gets the admin's with
-   the page (doc_json) and only reads them. #}
-<a href="/lyrics" class="back-link no-print">‹ Lyrics</a>
-<p id="lyrics-missing" class="muted" hidden>These lyrics aren't saved {{ 'any more' if request.session.get('role') == 'admin' else 'in this browser' }}.</p>
+   the page (doc) and only reads them. #}
+<p class="no-print"><a class="back" href="/lyrics">&larr; Lyrics</a></p>
+<p id="lyrics-missing" class="muted" hidden>These lyrics aren't saved {{ 'any more' if role == 'admin' else 'in this browser' }}.</p>
 
-<div id="lyrics-layout" class="lyrics-page{{ ' is-read-only' if read_only }}" hidden>
+<div id="lyrics-layout" class="lyrics-page{{ ' is-read-only' if role == 'viewer' }}" hidden>
   {# Phones only (body.lyrics-viewer): read only, like a lead sheet's phone
      viewer: the song with a PDF button, the page, and Share below. #}
   <div class="viewer-bar only-viewer no-print">
@@ -36,7 +36,6 @@
         </div>
       </div>
       <button type="button" id="lyrics-print" class="btn-small practice-print">Print</button>
-      <button type="button" id="lyrics-delete" class="btn-small practice-print danger edit-only" hidden>Delete</button>
       <div id="lyrics-status" class="eb-hint save-status lyrics-status edit-only" role="status"></div>
     </div>
 
@@ -54,6 +53,7 @@
         </article>
       </div>
       <p id="lyrics-long-note" class="muted lyrics-note no-print" hidden>Longer than one page: printed, it continues on page 2.</p>
+      <button type="button" id="lyrics-delete" class="danger btn-small sheet-delete edit-only no-print" hidden>Delete</button>
     </div>
 
     <div class="editor-palette editor-palette--side lyrics-side no-print">
@@ -93,15 +93,14 @@
 
 {% block scripts %}
 <script>
-  window.LIBRARY = {{ library_json|safe }};
-  window.READ_ONLY = {{ 'true' if read_only else 'false' }};
-  window.LYRICS_DOC = {{ doc_json|safe }};
-  window.LYRICS_LINKS = {{ links_json|safe }};
+  window.LIBRARY = {{ library|tojson }};
+  window.LYRICS_DOC = {{ doc|tojson }};
+  window.LYRICS_LINKS = {{ links|tojson }};
 </script>
-<script src="/static/ui.js?v={{ static_version }}"></script>
-<script src="/static/user-store.js?v={{ static_version }}"></script>
-<script src="/static/keys.js?v={{ static_version }}"></script>
-<script src="/static/library.js?v={{ static_version }}"></script>
-<script src="/static/lyrics-render.js?v={{ static_version }}"></script>
-<script src="/static/lyrics-editor.js?v={{ static_version }}"></script>
+<script src="{{ static('ui.js') }}"></script>
+<script src="{{ static('user-store.js') }}"></script>
+<script src="{{ static('keys.js') }}"></script>
+<script src="{{ static('library.js') }}"></script>
+<script src="{{ static('lyrics-render.js') }}"></script>
+<script src="{{ static('lyrics-editor.js') }}"></script>
 {% endblock %}

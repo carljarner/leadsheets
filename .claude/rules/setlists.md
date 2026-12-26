@@ -1,35 +1,45 @@
 ---
 paths:
   - "templates/setlists.html"
-  - "templates/setlist.html"
+  - "templates/setlist_edit.html"
   - "templates/setlist_view.html"
   - "templates/_setlist_pdf.html"
   - "templates/_date_picker.html"
   - "templates/setlist_live.html"
+  - "static/setlists.js"
+  - "static/setlist-view.js"
+  - "static/setlist-edit.js"
   - "static/setlist-pdf.js"
+  - "static/share-link.js"
   - "static/date-picker.js"
   - "static/live.js"
   - "shares.py"
+  - "routes/setlists.py"
+  - "routes/gig.py"
 ---
 
 # Setlists, gig pages and share links
 
 - **Pages**: `/setlist` (`setlists.html`, gig cards upcoming/past),
-  `/setlist/edit#<id>` (`setlist.html`, the editor),
+  `/setlist/edit#<id>` (`setlist_edit.html`, the editor),
   `/setlist/view#<id>` (`setlist_view.html`, the setlist's page), both
   `#new` for a new one, which **+** opens on its page. The
   setlist's id is in the `#fragment`; the pages load it themselves from
   `window.leadsheetStore`, so the server never sees which setlist is open.
+- **`setlists.js`** (`window.Setlists`) has what the pages share: which sheet
+  a row plays and in which key, opening and saving a setlist, names and
+  dates. `setlist-pdf.js`, the two pages' own scripts and `live.js` build on
+  it; load it first.
 - **Setlist** = `{id, name, date, notes, rows}`; rows are
   `{type: 'song', id, key, source?}` (`source: 'local'` for one of the
   user's own sheets, otherwise the archive) or `{type: 'break'}` (a pause
   between sets). The page adds a `uid` per row that is stripped before
   saving. A new setlist isn't stored until it has content.
   Rows whose sheet is gone are dropped on open.
-- **Keys**: `keys.js` holds `readKey` (mirrors `chords.read_key`), the
+- **Keys**: `keys.js` holds `readKey` (mirrors `keys.read_key`), the
   fixed spellings `MAJOR_KEYS`/`MINOR_KEYS` and the flats rule. MatRevy's
   band page has copies (`bandReadKey`, `BAND_MAJOR_KEYS`). Keep them in sync.
-- **The setlist PDF** (`window.SetlistPdf`): a setlist page split into sets
+- **The setlist PDF** (`setlist-pdf.js`): a setlist page split into sets
   at the pauses, then every chart in order and key, drawn by the editor's
   bundle mode in an off-screen sheet page (`_setlist_pdf.html` sets
   `LEADSHEET_BUNDLE_PAGE`). Archive sheets come from `/sheets/{id}/json`.
@@ -42,10 +52,11 @@ paths:
   A song opens its chart at `/setlist/sheets/{id}?from=<setlist>&key=…` (or
   `/setlist/draft`), with a back link to the page.
 - **Two pages save the same record**: the setlist's page changes the details
-  (`UI.autosave`, onto a fresh copy of the record), the editor only the
-  `rows`, and saves the rest back as it was when it opened. So Edit and View
-  wait for the last save before following their link, and both pages reload
-  when Back shows an old copy (`pageshow`).
+  and the editor the `rows`. Both save with `Setlists.autosave`: one save at
+  a time, each onto the record as it was last stored, and nothing until
+  something is changed. Edit and View wait for the last save before following
+  their link (`waitForSave`), and both pages reload when Back shows an old
+  copy (`pageshow`).
 - **Edit and View are in the same place** on their pages: same heading
   height, columns and box around the songs. Keep them lined up.
 - **PDFs** (`setlist-pdf.js`) are made from the setlist's page only, with
@@ -62,11 +73,11 @@ paths:
 - **Share links** (admin only, `shares.py`): `DATA_DIR/shares.json` maps a
   token (`secrets.token_urlsafe(16)`, `TOKEN_RE`) to a setlist id; one token
   per setlist, a new one replaces the old. `/gig/<token>` renders
-  `setlist_view.html` with `shared_json` and no tabs; `_shared_gig()` decides
+  `setlist_view.html` with `shared` and no tabs; `routes/gig.py` decides
   what it may serve: the setlist (its notes too), its sheets and the
   Arrangements of their `owners` (a version's original included), behind the
   Overview / Arrangements switch where the admin has Edit. The lyrics of
-  those songs (`_shared_lyrics`) are in its live mode and in the PDF at
+  those songs (`_lyrics_of`) are in its live mode and in the PDF at
   `/gig/<token>/lyrics`, made on the server (`lyrics_pdf.build`);
   `lyrics.as_played` gives them the same key as `live.js` does. **Anything outside that is a
   404**, as is an unknown token. The middleware sends `noindex` and
