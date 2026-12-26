@@ -50,6 +50,12 @@ setlist pages for PDFs, and **copied unchanged into MatRevy**
   display-only (`transposeState`, `?key=E` on open); `storeChord()`
   transposes typed text back before storing. MuseScore's `t`/`^` shorthand
   becomes a plain `△` in storage (`chordTriangle`).
+- **Shorthand in a chord box** (`readShorthand`): `-` rest, `r` repeat the
+  bar, `-4` a rest of 4 bars drawn in one bar. A trailing `-` joins the bar
+  with the next: `r-` `r` is one repeat sign across both, `--` `-` one long
+  rest (`joinedBars`; only inside a row, and only when the bar holds nothing
+  else). Stored as typed, so a new shorthand shows as plain text wherever the
+  drawing code is an older copy (James Band, MatRevy).
 - **Modes**: Practice (default; transpose, links, print, PDF) and Edit
   (`?mode=edit`, only with `canEdit`). Screens under 1200 px are always
   Practice; under 700 px get the phone layout.

@@ -66,9 +66,12 @@ which is only there when there are any.
   belongs to the song it was made for or added with (**Add from lead
   sheets**), or else to the one with the same title; lyrics work the same
   way. Open one to transpose it, follow its links and print it or save it as
-  a PDF. **Customize** makes your own version of a sheet to change as you
-  like, with lyrics of its own too. If the original is deleted, its versions
-  become sheets of their own.
+  a PDF. In a bar's chord box, `-` is a rest and `r` repeats the bar before.
+  `r-` with `r` in the next bar makes one 2-bar repeat across both, and `--`
+  with `-` one long rest (add more bars with `-` for a longer one). `-4` is a
+  4-bar rest inside one bar. **Customize** makes your own version of a sheet
+  to change as you like, with lyrics of its own too. If the original is
+  deleted, its versions become sheets of their own.
   To anyone but the admin and viewers, `/sheets/{id}` and `/sheets/{id}/json`
   return 404 (the "Link is expired" page in a browser).
 - **Arrangements** (`/arrangements`, admin; read-only for a viewer): sheet

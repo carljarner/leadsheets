@@ -53,6 +53,9 @@
   };
   const AUG_DOT = '\uECB7';
   const SIMILE_MARK = '\uE500';
+  // The slash of the font's repeat signs (its outline, in 1/1000 em with y up,
+  // as in the font), which a repeat of several bars is drawn with.
+  const REPEAT_SLASH = 'M463 238L468 258L461 264C303 140 157 0 31 -166L19 -185L7 -212L0 -238L10 -242C136 -76 282 64 440 188L452 207Z';
   // A free-floating glyph (currently just the fermata tile) is drawn a bit
   // wider and shorter than its font glyph, so it reads better sitting over a
   // chord than the font's own proportions do.
@@ -1731,15 +1734,87 @@
   }
 
   // Shorthand typed into a chord box that is drawn as a symbol instead of
-  // text: "-" is a rest as long as the box (see restForSlots), "r" a
-  // repeat-previous-bar sign spanning the whole bar. `n` is how many boxes
-  // share the bar. The stored text stays what was typed. (A chord with a
-  // trailing "-", "Am-", is a tie to the next chord instead; see chordTie.)
+  // text. The stored text stays what was typed.
+  //   -    a rest as long as the box (see restForSlots)
+  //   r    a repeat-previous-bar sign spanning the whole bar
+  //   -4   a rest of 4 bars, drawn in this one bar
+  //   r-   with r in the next bar: one repeat sign across both (see joinedBars)
+  //   --   with - in the next bar: one long rest across both
+  // (A chord with a trailing "-", "Am-", is a tie to the next chord instead;
+  // see chordTie.) A Mac or iPad may turn "--" into a dash as it's typed.
+  function readShorthand(text) {
+    const t = String(text || '').trim().toLowerCase().replace(/[\u2013\u2014]/g, '--');
+    const one = /^(r|-)(-?)$/.exec(t);
+    if (one) return { kind: one[1] === 'r' ? 'repeat' : 'rest', joins: !!one[2], bars: 1 };
+    const many = /^-\s*([1-9]\d?)$/.exec(t);
+    return many ? { kind: 'rest', joins: false, bars: Number(many[1]) } : null;
+  }
+  // What a box's own shorthand draws, if it is any. `n` is how many boxes share
+  // the bar. A bar waiting to be joined with one that isn't there ("r-" last in
+  // the row) looks like a plain repeat or rest.
   function barSymbol(text, n) {
-    const t = String(text || '').trim().toLowerCase();
-    if (t === '-') return { ...restForSlots(n || 1), across: 'slot' };
-    if (t === 'r') return { code: SIMILE_MARK, rise: 0, across: 'bar' };
-    return null;
+    const s = readShorthand(text);
+    if (!s) return null;
+    if (s.kind === 'repeat') return { code: SIMILE_MARK, rise: 0, across: 'bar' };
+    if (s.bars > 1) return { restBars: s.bars, across: 'bar' };
+    return { ...restForSlots(n || 1), across: 'slot' };
+  }
+
+  // The runs of bars in a row that share one sign: every bar but the last ends
+  // in "-" ("r-", "r-", "r"), and none of them holds anything else. `texts[bar]`
+  // lists what is written in a bar's boxes, the empty ones left out.
+  function joinedBars(texts) {
+    const bars = texts.map(t => {
+      const s = t.length === 1 ? readShorthand(t[0]) : null;
+      return s && s.bars === 1 ? s : null;
+    });
+    const runs = [];
+    for (let from = 0; from < bars.length;) {
+      let to = from;
+      while (bars[to] && bars[to].joins && bars[to + 1] && bars[to + 1].kind === bars[from].kind) to++;
+      if (to > from) runs.push({ from, to, kind: bars[from].kind });
+      from = to + 1;
+    }
+    return runs;
+  }
+
+  // The number over a sign for several bars, centred on (cx, cy).
+  function drawBarsNumber(g, count, cx, cy, h, bold = 0) {
+    g.appendChild(svgText(timeSigDigits(count), cx, cy, {
+      cls: bold ? 'el-glyph-text el-bars-ink' : 'el-glyph-text', anchor: 'middle', size: h * 0.62, 'stroke-width': bold,
+    }));
+  }
+  // A rest of `count` bars between `x` and `x + w`: a thick line with a short
+  // upright at each end, and the number over it, all inside the row's height.
+  function drawBarsRest(g, count, x, w, y, h) {
+    const pad = Math.min(w * 0.14, h * 0.45);
+    const x1 = x + pad, x2 = x + w - pad, cy = y + h * 0.7, end = h * 0.21;
+    const line = (xa, ya, xb, yb, width) => g.appendChild(svgLine(xa, ya, xb, yb, { cls: 'el-bars-ink', 'stroke-width': width }));
+    line(x1, cy, x2, cy, h * 0.15);
+    line(x1, cy - end, x1, cy + end, h * 0.05);
+    line(x2, cy - end, x2, cy + end, h * 0.05);
+    drawBarsNumber(g, count, (x1 + x2) / 2, y + h * 0.24, h);
+  }
+  // A repeat of the previous `count` bars, centred on `cx`, with a slash per
+  // bar (4 at the most). Bigger and bolder than the font's own signs, which are
+  // easy to miss across several empty bars, and with the slashes further apart,
+  // so they stay clear of each other and of a barline between them. The number
+  // goes above the row: with an even number of bars that barline is right under it.
+  const REPEAT_BARS = { scale: 1.2, slashGap: 240, bold: 42, dotR: 82 }; // all but `scale` in 1/1000 em
+  function drawBarsRepeat(g, count, cx, y, h) {
+    const { scale, slashGap, bold, dotR } = REPEAT_BARS;
+    const em = h * scale / 1000, cy = y + h / 2;
+    const slashes = Math.min(count, 4), lastX = (slashes - 1) * slashGap;
+    const left = cx - (468 + lastX) / 2 * em; // a slash is 468 wide
+    for (let i = 0; i < slashes; i++) {
+      g.appendChild(svgPath(REPEAT_SLASH, {
+        cls: 'el-repeat-dot el-bars-ink', 'stroke-width': bold,
+        transform: `translate(${left + i * slashGap * em} ${cy}) scale(${em} ${-em})`,
+      }));
+    }
+    g.appendChild(svgCircle(left + 80 * em, cy - 124 * em, dotR * em, { cls: 'el-repeat-dot' }));
+    g.appendChild(svgCircle(left + (lastX + 388) * em, cy + 124 * em, dotR * em, { cls: 'el-repeat-dot' }));
+    drawBarsNumber(g, count, cx, y - h * 0.26, h * 1.1, h * 0.018);
   }
 
   // A chord typed with a trailing "-" ("Am-") is tied to the next chord in its
@@ -1768,6 +1843,10 @@
   // slot's left edge, so `Am F _ _` and `_ _ Am F` read differently.
   function drawSlotContent(g, text, s, bar, h, chordSize, perBar) {
     const sym = barSymbol(text, s.n);
+    if (sym && sym.restBars) {
+      drawBarsRest(g, sym.restBars, bar.x, bar.w, s.y, h);
+      return;
+    }
     if (sym) {
       const room = sym.across === 'slot' ? s.w : bar.w;
       const cx = sym.across === 'slot' ? s.x + s.w / 2 : bar.x + bar.w / 2;
@@ -2031,6 +2110,10 @@
       return s.n > 1 && last.k === s.n - 1 ? w - SLOT_CHORD_PAD + SLOT_CHORD_OVERHANG : w;
     };
     const gapOf = s => (s.n > 1 ? 2 : 4);
+    const texts = Array.from({ length: n }, () => []);
+    slots.forEach(s => { const t = chordAt(s).trim(); if (t) texts[s.bar].push(t); });
+    const runs = joinedBars(texts);
+    const runAt = bar => runs.find(r => bar >= r.from && bar <= r.to);
     const drawn = []; // per slot: where its chord was drawn, for the ties below
     slots.forEach(s => {
       const tie = chordTie(chordAt(s));
@@ -2046,7 +2129,13 @@
       });
       g.appendChild(slotEl);
       wireDragAndClick(slotEl, dragRow, () => focusSlot(el.id, s.idx), el);
-      if (text) drawSlotContent(g, text, s, bar, h, chordSize, s.n);
+      if (text && !runAt(s.bar)) drawSlotContent(g, text, s, bar, h, chordSize, s.n);
+    });
+    // One sign across the bars that were joined. They keep their width.
+    runs.forEach(r => {
+      const count = r.to - r.from + 1;
+      if (r.kind === 'repeat') drawBarsRepeat(g, count, el.x + (r.from + count / 2) * barW, el.y, h);
+      else drawBarsRest(g, count, barExtent[r.from].x, barExtent[r.to].right - barExtent[r.from].x, el.y, h);
     });
 
     // A chord typed "Am-" is tied to the next chord in the row (across
@@ -2072,6 +2161,10 @@
     for (let i = 0; i <= n; i++) {
       if (i === 0 && el.repeatStart) continue; // a repeat mark replaces the plain barline at that edge
       if (i === n && el.repeatEnd) continue;
+      // A long rest has no barlines in it (its number says how many bars it
+      // is); a repeat sign is written on top of them.
+      const run = i > 0 && i < n ? runAt(i) : null;
+      if (run && run.kind === 'rest' && i > run.from) continue;
       const lx = el.x + i * barW;
       g.appendChild(svgHandDrawnBarline(lx, el.y, h, seedFromString(`${el.id}-${i}`), 'el-row-divider'));
     }
@@ -2286,21 +2379,60 @@
     return { stemX: x2, stemY: y2 };
   }
 
+  // Half and whole notes have an open head, as in ordinary slash notation: the
+  // tick drawn twice, side by side, and closed with flat ends. It has the
+  // tick's angle and height on the line. The whole's is bigger, since it has
+  // no stem to tell it by. Only these two are ever this long (dotted too).
+  const isOpenHead = duration => duration >= 16;
+  const isWholeNote = duration => duration >= 32;
+  // `run`: how far a long side goes sideways (0.7 is the tick's own), `endW`:
+  // how long the flat ends are, which is what sets the hollow's width.
+  function openHeadSize(duration, headW) {
+    return isWholeNote(duration) ? { run: headW, endW: headW * 0.73 } : { run: headW * 0.7, endW: headW * 0.63 };
+  }
+  // Where a head's two ends are, counted from the note's `nx`. An open one is
+  // moved in until its ink starts where the tick's does, clear of a barline.
+  function rhythmHeadEnds(duration, headW) {
+    if (!isOpenHead(duration)) return { left: 0, right: headW };
+    const { run, endW } = openHeadSize(duration, headW);
+    const left = headW * 0.24;
+    return { left, right: left + run + endW };
+  }
+  function rhythmHeadMid(duration, headW) {
+    const { left, right } = rhythmHeadEnds(duration, headW);
+    return (left + right) / 2;
+  }
+  function drawNoteheadOpen(container, nx, y, duration, headW, h) {
+    const { run, endW } = openHeadSize(duration, headW);
+    const { left, right } = rhythmHeadEnds(duration, headW);
+    const x1 = nx + left, x2 = nx + right;
+    // The tick rises 0.76 for each step sideways, and its middle is a little above `y`.
+    const midY = y - headW * 0.114, rise = run * 0.76;
+    const topY = midY - rise / 2, bottomY = midY + rise / 2;
+    container.appendChild(svgPath(
+      `M ${x1} ${bottomY} L ${x2 - endW} ${topY} L ${x2} ${topY} L ${x1 + endW} ${bottomY} Z`,
+      { cls: 'el-notehead-slash', 'stroke-width': h * 0.065, 'stroke-linejoin': 'round' }));
+    return { stemX: x2, stemY: topY };
+  }
+
   // A standalone note (not part of a beamed run): slash notehead, a stem
   // (except whole notes, which conventionally have none), and hand-drawn
   // flags for any duration short enough to need them (a beamed run gets
   // its flags as a shared beam instead -- see the run-drawing loop below).
   function drawSingleNote(container, nx, y, cell, h, headW, stemLen) {
     y += h * 0.05; // nudged down slightly relative to rests, for visual balance
-    const { stemX, stemY } = drawNoteheadSlash(container, nx, y, headW, h);
+    const { stemX, stemY } = isOpenHead(cell.duration)
+      ? drawNoteheadOpen(container, nx, y, cell.duration, headW, h)
+      : drawNoteheadSlash(container, nx, y, headW, h);
     if (cell.duration === 6 || cell.duration === 12 || cell.duration === 24 || cell.duration === 48) {
       container.appendChild(svgText(AUG_DOT, stemX + h * 0.08, y, { cls: 'el-glyph-text', size: h }));
     }
-    const wholeNote = cell.duration === 32 || cell.duration === 48;
+    const wholeNote = isWholeNote(cell.duration);
+    const midX = nx + rhythmHeadMid(cell.duration, headW);
     drawArticulations(container, {
-      aboveX: wholeNote ? nx + headW / 2 : stemX,
-      aboveY: wholeNote ? y - headW * 0.38 - h * 0.05 : y - stemLen,
-      belowX: nx + headW / 2,
+      aboveX: wholeNote ? midX : stemX,
+      aboveY: wholeNote ? stemY - h * 0.05 : y - stemLen,
+      belowX: midX,
       belowY: y + headW * 0.38 + h * 0.05,
     }, cell.articulations, h * 1.2);
     if (wholeNote) return; // whole notes: no stem
@@ -2567,14 +2699,15 @@
       const dotted = cell.duration === 6 || cell.duration === 12 || cell.duration === 24 || cell.duration === 48;
       const depth = Math.max(articulationDepth(cell.articulations, h * 1.2, 1), articulationDepth(next.cell.articulations, h * 1.2, 1));
       const tieY = y + h * 0.05 + headW * 0.38 + (depth ? h * 0.05 + depth : h * 0.08);
-      drawTie(container, noteX(p) + headW * 0.8 + (dotted ? h * 0.25 : 0), tieY, noteX(next) + headW * 0.2, tieY, 1, h * 1.2);
+      drawTie(container, noteX(p) + rhythmHeadEnds(cell.duration, headW).right - headW * 0.2 + (dotted ? h * 0.25 : 0), tieY, noteX(next) + headW * 0.2, tieY, 1, h * 1.2);
     });
     // A slur, under the slashes too, a little below where a tie would go.
     slurSpans(cells).forEach(({ from, to }) => {
       const a = places[from], b = places[to];
       const depth = Math.max(articulationDepth(a.cell.articulations, h * 1.2, 1), articulationDepth(b.cell.articulations, h * 1.2, 1));
       const slurY = y + h * 0.05 + headW * 0.38 + (depth ? h * 0.05 + depth : h * 0.12);
-      const x1 = noteX(a) + headW * 0.5, x2 = noteX(b) + headW * 0.5;
+      const midX = p => noteX(p) + rhythmHeadMid(p.cell.duration, headW);
+      const x1 = midX(a), x2 = midX(b);
       drawTie(container, x1, slurY, x2, slurY, 1, h * 1.2, clamp((x2 - x1) * 0.12, h * 0.3, h * 0.55));
     });
 
@@ -4158,7 +4291,10 @@
         input.autocomplete = 'off';
         input.spellcheck = false;
         input.setAttribute('aria-label', `Bar ${bar + 1}, chord ${k + 1}`);
-        input.title = '- rest, r repeat bar, Am- tie to the next chord';
+        input.title = '- rest, r repeat bar, Am- tie to the next chord\n'
+          + 'r- and r in the next bar: one repeat of 2 bars (r-, r-, r: 3)\n'
+          + '-- and - in the next bar: one rest across both\n'
+          + '-4 a rest of 4 bars in this bar';
         input.addEventListener('focus', () => { if (activeSlot !== slotIdx) { activeSlot = slotIdx; renderSvg(); } });
         input.addEventListener('blur', () => {
           if (editBoxBuilding) return; // the box is being rebuilt around it

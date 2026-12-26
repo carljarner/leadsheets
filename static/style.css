@@ -862,6 +862,7 @@ button.danger:hover { background: var(--accent); color: #12130f; }
 .el-repeat-thick { stroke: #1a1815; stroke-width: 3; pointer-events: none; }
 .el-repeat-thin { stroke: #1a1815; stroke-width: 1; pointer-events: none; }
 .el-repeat-dot { fill: #1a1815; pointer-events: none; }
+.el-bars-ink { stroke: #1a1815; pointer-events: none; } /* rests and repeats of several bars */
 
 .el-volta-line { stroke: #1a1815; stroke-width: 1.5; fill: none; stroke-linecap: round; stroke-linejoin: round; }
 .el-volta-text { fill: #1a1815; font-family: 'MuseJazzText', cursive; }
@@ -915,7 +916,7 @@ button.danger:hover { background: var(--accent); color: #12130f; }
 
 .el-notegroup-stem { stroke: #1a1815; stroke-width: 1.5; pointer-events: none; }
 .el-notegroup-beam { stroke: #1a1815; pointer-events: none; }
-.el-notehead-slash { stroke: #1a1815; stroke-linecap: round; }
+.el-notehead-slash { stroke: #1a1815; stroke-linecap: round; pointer-events: none; }
 
 .el-tuplet-bracket { stroke: #1a1815; stroke-width: 1; fill: none; pointer-events: none; }
 .el-tuplet-number { fill: #1a1815; font-family: 'Inter', system-ui, sans-serif; font-size: 0.7em; pointer-events: none; user-select: none; }
