@@ -179,8 +179,8 @@ account.
    backup, and Scaleway's secret key. **Without `DATA_KEY` every member's songs
    are lost for good**, also in the backups.
 6. **Data processing agreements** (GDPR, article 28): Hetzner's is accepted in its
-   customer account, at `https://accounts.hetzner.com/account/dpa`, once for
-   everything on web-1. Backblaze's and Scaleway's are part of the terms one
+   customer account, at `https://accounts.hetzner.com/account/dpa` (done on 27
+   December 2026, filled in for leadsheets.dk only). Backblaze's and Scaleway's are part of the terms one
    accepts with the account.
 
 **Who can sign up** is `SIGNUPS`. On the site it's `open`. `off` stops new accounts
