@@ -108,6 +108,8 @@ async function moving() {
   await page.goto(`${B}/sheets`); await idle(page); await shot(page, 'member-sheets');
   ok(!await page.locator('#backup-export').count(), 'members have no Backup box on the pages');
   ok((await page.textContent('.topbar__account')).trim() === 'Anna', 'only their name is in the corner');
+  await page.goto(`${B}/account`);
+  ok((await page.textContent('.topbar__account')).trim() === 'Anna' && await page.isVisible('.account-head >> text=Log out'), 'also on the account page, which has Log out itself');
 }
 
 // The same things on a computer and a phone, and deleting the account.
@@ -157,7 +159,7 @@ async function tabs() {
   await page.goto(`${B}/repertoire`); await idle(page);
   const field = page.locator('#repertoire-body tr:has(input) input[data-field=artist]').first();
   const tab = await ctx.newPage();
-  await tab.goto(`${B}/account`); await tab.click('.topbar >> text=Log out'); await idle(tab);
+  await tab.goto(`${B}/account`); await tab.click('.account-head >> text=Log out'); await idle(tab);
   await field.fill('Typed while logged out');
   await page.waitForSelector('.logged-out'); await shot(page, 'logged-out');
   ok(/logged out/.test(await page.textContent('.logged-out')) && await field.inputValue() === 'Typed while logged out', 'the page says it cannot save, and keeps what was typed');
@@ -167,7 +169,7 @@ async function tabs() {
   ok(!await page.locator('.logged-out').count(), 'back on it after logging in again, it saves by itself');
 
   // Someone else logs in here: this tab can't save into their account.
-  await tab.goto(`${B}/account`); await tab.click('.topbar >> text=Log out'); await idle(tab);
+  await tab.goto(`${B}/account`); await tab.click('.account-head >> text=Log out'); await idle(tab);
   await askFor(tab, 'bob@example.com'); await tab.fill('input[name=code]', codeFor('bob@example.com')); await send(tab, 'Log in');
   await tab.fill('input[name=username]', 'Bob'); await send(tab, 'Make account'); await tab.waitForURL(`${B}/sheets`); await idle(tab);
   await field.fill('For the wrong person');

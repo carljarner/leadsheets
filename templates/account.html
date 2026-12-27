@@ -2,11 +2,11 @@
 {% block title %}Account{% endblock %}
 {% block head %}<meta name="robots" content="noindex, nofollow" />{% endblock %}
 {% block container_class %}container--account{% endblock %}
-{% block account_button %}
-<form method="post" action="/logout"><button type="submit" class="btn-small">Log out</button></form>
-{% endblock %}
 {% block content %}
-<h1>Account</h1>
+<div class="account-head">
+  <h1>Account</h1>
+  <form method="post" action="/logout"><button type="submit" class="btn-small">Log out</button></form>
+</div>
 {% if notice %}<p class="account-notice" role="status">{{ notice }}</p>{% endif %}
 
 {% include "_move.html" %}

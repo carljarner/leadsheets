@@ -24,9 +24,12 @@
   <header class="topbar">
     <a href="{{ shared.base if shared else '/sheets' }}" class="topbar__brand">LEADSHEETS.DK</a>
     {% if not shared and member %}
-    {# A member logs out on the account page, which has Log out here instead. #}
+    {# The way to the account page, which is where a member logs out. #}
     <div class="topbar__account">
-      {% block account_button %}<a href="/account" class="button-link btn-small topbar__member" title="Your account">{{ member.username }}</a>{% endblock %}
+      <a href="/account" class="topbar__member" title="Your account">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="7.5" r="4.25"/><path d="M3.75 21c0-4.2 3.6-6.75 8.25-6.75s8.25 2.55 8.25 6.75"/></svg>
+        <span>{{ member.username }}</span>
+      </a>
     </div>
     {% elif not shared and on_server %}
     <form method="post" action="/logout" class="topbar__account">

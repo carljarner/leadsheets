@@ -67,19 +67,23 @@
   text-transform: uppercase;
   letter-spacing: 0.08em;
 }
-/* Log in and Log out look the same, though one is a link and one a button. */
+/* A visitor's Log in and the admin's Log out look the same, though one is a
+   link and one a button. */
 .topbar__account button,
 .topbar__account .button-link.btn-small { padding: 0.3rem 0.8rem; font-size: 0.7rem; line-height: normal; }
-/* A member's name, which opens their account: as they wrote it, not in
-   capitals, and as tall as the other two. */
-.topbar__account .topbar__member.btn-small {
-  padding: 0.25rem 0.8rem;
-  font-size: 0.8rem;
-  letter-spacing: 0.02em;
-  text-transform: none;
-  overflow: hidden;
-  text-overflow: ellipsis;
+/* A member's name, which opens their account. */
+.topbar__member {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--text);
+  font-size: 0.9rem;
+  text-decoration: none;
 }
+.topbar__member:hover { color: var(--accent-2); }
+.topbar__member svg { flex: none; width: 1.15rem; height: 1.15rem; }
+.topbar__member span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .main-nav {
   padding: 2rem 1.5rem 0;
@@ -474,6 +478,10 @@ table.setlist-table select option { background: var(--surface); color: var(--tex
 
 /* ---------- Account (account.html) and privacy ---------- */
 .container--account { max-width: 620px; padding-top: 0; }
+/* The room under the title is the row's, so Log out is level with the title. */
+.account-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1.5rem; }
+.account-head h1 { margin: 0; }
+@media (max-width: 700px) { .account-head { margin-bottom: 0.5rem; } }
 .container--account .account-box { margin: 0 0 1rem; max-width: none; }
 .account-box .error { margin: 0 0 0.75rem; }
 .account-box strong { color: var(--text); overflow-wrap: anywhere; }

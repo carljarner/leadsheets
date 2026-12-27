@@ -73,7 +73,7 @@ answer = anna.post("/welcome", username="Anna")
 ok(answer.to == "/account/move" and any("HttpOnly" in c for c in answer.cookies), "then they're logged in")
 anna.user = anna.whose()
 ok(re.fullmatch(r"[0-9a-f]{20}", anna.user or ""), "with a random id")
-ok(">Anna</a>" in anna.get("/sheets").text and "Backup" not in anna.get("/sheets").text and anna.get("/sheets").headers["Cache-Control"] == "no-store", "their name is at the top, no Backup box, and nothing is kept")
+ok(">Anna</span>" in anna.get("/sheets").text and "Backup" not in anna.get("/sheets").text and anna.get("/sheets").headers["Cache-Control"] == "no-store", "their name is at the top, no Backup box, and nothing is kept")
 
 link_phone = Browser(app)
 anna.post("/logout")
