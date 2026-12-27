@@ -1,0 +1,90 @@
+<!doctype html>
+{# What www.leadsheets.dk answers every page with (routes/www.py). #}
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>leadsheets.dk</title>
+  <link rel="canonical" href="{{ here }}" />
+  <noscript><meta http-equiv="refresh" content="0; url={{ here }}" /></noscript>
+  <script>
+    // Nearly everyone has nothing saved here and goes straight on, before
+    // anything else is loaded.
+    const home = {{ home|tojson }};
+    const goOn = () => location.replace(home + location.pathname + location.search + location.hash);
+
+    // What was here at this time is on the site already: copied by this page,
+    // or on the server since the admin logged in. It's left here as it was,
+    // so nothing is lost if a copy ever went wrong.
+    const MOVED_KEY = 'leadsheets:moved-from-www';
+    let since = '';
+    const isNew = doc => !since || String(doc.updated_at || '') > since;
+    let anything = false;
+    try {
+      since = localStorage.getItem(MOVED_KEY) || localStorage.getItem('leadsheets:uploaded-to-server') || '';
+      anything = ['drafts', 'setlists', 'repertoire', 'lyrics']
+        .some(index => (JSON.parse(localStorage.getItem(`leadsheets:${index}`)) || []).some(isNew))
+        // The single setlist from before there were several.
+        || (!since && !!localStorage.getItem('leadsheets:setlist'));
+    } catch (err) { /* storage blocked: then there's nothing to move */ }
+    if (!anything) goOn();
+  </script>
+  <link rel="stylesheet" href="{{ static('style.css') }}" />
+  <link rel="stylesheet" href="{{ static('library.css') }}" />
+</head>
+<body>
+  <main class="container">
+    <p id="moving" class="muted" role="status" hidden>Moving your songs to leadsheets.dk…</p>
+    <div id="move-failed" class="top-box top-box--backup" hidden>
+      <h2>Your songs couldn't be moved</h2>
+      <p class="muted">This browser has songs saved under www.leadsheets.dk. The site is now at leadsheets.dk, and they couldn't be moved there by themselves. Nothing is lost. Export a backup here, and import it there.</p>
+      <div class="backup-actions">
+        <button type="button" id="move-export" class="btn-small">Export backup</button>
+        <a class="button-link btn-small" href="{{ home }}/sheets">Go to leadsheets.dk</a>
+      </div>
+    </div>
+  </main>
+  <script>
+    if (anything) (async function () {
+      const load = src => new Promise((resolve, reject) => {
+        document.head.appendChild(Object.assign(document.createElement('script'), { src, onload: resolve, onerror: reject }));
+      });
+
+      // Gives `data` to the site's own page in a frame, which stores it in
+      // the browser and answers once it has read it back.
+      const handOver = data => new Promise((resolve, reject) => {
+        const frame = Object.assign(document.createElement('iframe'), { src: `${home}/from-www`, hidden: true });
+        const timer = setTimeout(() => reject(new Error('No answer from the site.')), 20000);
+        addEventListener('message', e => {
+          if (e.origin !== home || e.source !== frame.contentWindow) return;
+          if (e.data === 'ready') { frame.contentWindow.postMessage(data, home); return; }
+          clearTimeout(timer);
+          if (e.data === 'stored') resolve(); else reject(new Error("The site couldn't store it."));
+        });
+        document.body.appendChild(frame);
+      });
+
+      document.getElementById('moving').hidden = false;
+      try {
+        // From before reading, so something saved meanwhile in another tab
+        // counts as new next time.
+        const startedAt = new Date().toISOString();
+        await load({{ static('user-store.js')|tojson }});
+        const data = await window.leadsheetStore.exportAll();
+        for (const kind of Object.keys(data)) if (Array.isArray(data[kind])) data[kind] = data[kind].filter(isNew);
+        await handOver(data);
+        localStorage.setItem(MOVED_KEY, startedAt);
+        goOn();
+      } catch (err) {
+        document.getElementById('moving').hidden = true;
+        document.getElementById('move-failed').hidden = false;
+        document.getElementById('move-export').addEventListener('click', async () => {
+          await load({{ static('ui.js')|tojson }});
+          const all = JSON.stringify(await window.leadsheetStore.exportAll(), null, 2);
+          window.UI.download(new Blob([all], { type: 'application/json' }), 'leadsheets-backup-www.json');
+        });
+      }
+    })();
+  </script>
+</body>
+</html>

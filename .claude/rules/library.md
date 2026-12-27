@@ -18,8 +18,7 @@ paths:
 
 Ported from the James Band intern app, without its singer columns, "New
 songs" sections and Google Doc import. Everyone has a repertoire: the admin's
-on the server, a visitor's in their browser, and a viewer looks at the
-admin's.
+on the server, a visitor's in their browser.
 
 - **A song** is `{id 'song-…', title, artist, key, sheet, lyrics}`. Connections are **only on the song**, never on the sheet or the
   lyrics: the archive's sheets are read by James Band (`/api/sheets`), and
@@ -46,8 +45,7 @@ admin's.
   what's undecided and stores that with `saveQuietly` (not an edit, so no new
   timestamps). `sheets` are originals only; a version belongs to its
   original's song. The page sets `window.LIBRARY` first
-  (`library.for_page`): the archive, and for a viewer the whole library with
-  `readOnly`.
+  (`library.for_page`): the archive.
 - **Sections** (Lyrics, Lead Sheets, Arrangements): Repertoire, Missing, and
   Not connected, which only shows when there is something in it.
 - **The key** of a song with a lead sheet is the sheet's (`Library.keyOf`), so

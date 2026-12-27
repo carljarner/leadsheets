@@ -18,7 +18,7 @@
       <ul id="sheet-pick-list" class="pick-list"></ul>
     </div>
 
-    {% if role != 'admin' %}
+    {% if not on_server %}
     {% include "_backup.html" %}
     {% endif %}
   </div>

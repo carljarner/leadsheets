@@ -12,7 +12,7 @@
   <span id="draft-based-on" class="muted draft-based-on" hidden>&middot; Version of <a id="draft-based-on-link"></a></span>
 </p>
 <p id="draft-missing" class="muted" hidden>
-  {%- if role == 'admin' -%}
+  {%- if on_server -%}
   This sheet doesn't exist (any more).
   {%- else -%}
   This sheet isn't saved in this browser. Your sheets live only in the browser they were made in (or one you've imported a backup into).
@@ -44,7 +44,7 @@
   (async function () {
     const store = window.leadsheetStore;
     // The admin's new sheets are made at /sheets/new; an old link may lead here.
-    if (store.onServer && location.hash === '#new') {
+    if (store.hasArchive && location.hash === '#new') {
       location.replace(`/sheets/new${location.search}`);
       return;
     }
@@ -55,8 +55,7 @@
     if (isNew) {
       initialSheet = { id: store.newId('sheets'), title: 'Title', artist: 'Artist', key: '', elements: [] };
       const songId = new URLSearchParams(location.search).get('song');
-      // (A viewer looks at the admin's songs, which their own sheets aren't for.)
-      song = songId && !Library.readOnly ? await store.get('repertoire', songId) : null;
+      song = songId ? await store.get('repertoire', songId) : null;
       if (song) Object.assign(initialSheet, { title: song.title, artist: song.artist, key: song.key });
     } else {
       initialSheet = hashId ? await store.get('sheets', hashId) : null;

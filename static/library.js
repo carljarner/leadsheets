@@ -3,9 +3,8 @@
  * pages and by live mode; ported from the James Band intern app
  * (song_links.py, _library_sections.html, library-search.js).
  *
- * The page sets window.LIBRARY = { archive }, and for a viewer, who looks at
- * the admin's library, also { readOnly: true, songs, sheets, lyrics }.
- * Everyone else's comes from static/user-store.js.
+ * The page sets window.LIBRARY = { archive }. The rest comes from
+ * static/user-store.js.
  *
  * What a song is connected to is on the song (see repertoire.py): `sheet`
  * ({ id, source }) and `lyrics` (an id), each absent while it has none (then
@@ -15,7 +14,6 @@
 (function () {
   const page = window.LIBRARY || {};
   const store = window.leadsheetStore;
-  const readOnly = !!page.readOnly;
 
   // A title as titles are compared: trimmed, case folded. Like repertoire.fold.
   const fold = title => String(title || '').trim().toLowerCase();
@@ -45,24 +43,16 @@
     const fresh = archiveIsFresh;
     archiveIsFresh = false;
     const archive = (page.archive || []).map(s => Object.assign({ source: 'archive' }, s));
-    let songs, own, lyrics;
-    if (readOnly) {
-      songs = page.songs || [];
-      own = page.sheets || [];
-      lyrics = page.lyrics || [];
-    } else {
-      // Always with the whole archive the user can see (see user-store.js).
-      await store.forgetLostOriginals(fresh ? archive.map(s => s.id) : null);
-      [songs, own, lyrics] = await Promise.all(['repertoire', 'sheets', 'lyrics'].map(kind => store.list(kind)));
-    }
-    own = own.map(s => Object.assign({}, s, { source: 'local', title: s.title || 'Untitled' }));
+    // Always with the whole archive the user can see (see user-store.js).
+    await store.forgetLostOriginals(fresh ? archive.map(s => s.id) : null);
+    const [songs, stored, lyrics] = await Promise.all(['repertoire', 'sheets', 'lyrics'].map(kind => store.list(kind)));
+    const own = stored.map(s => Object.assign({}, s, { source: 'local', title: s.title || 'Untitled' }));
     // Versions live under their song's sheet, so only originals are connected.
     const sheets = archive.concat(own.filter(s => !s.based_on)).sort(byTitle);
     const versions = own.filter(s => s.based_on);
     // So do the lyrics changed for a version, which have the version's id.
     const versionIds = new Set(versions.map(v => v.id));
     const library = {
-      readOnly,
       songs: [...songs].sort(byTitle),
       lyrics: lyrics.filter(d => !versionIds.has(d.id)).sort(byTitle),
       sheets,
@@ -98,7 +88,7 @@
   // Exactly its title, since a connection can't be changed by hand and what's
   // connected is deleted with the song. A connection to something deleted
   // since is dropped first. Stored with the songs' own timestamps, since it
-  // isn't an edit, and not at all for a viewer, who just sees it.
+  // isn't an edit.
   async function autoLink(library, archiveFresh) {
     const changed = new Set();
     for (const kind of ['sheet', 'lyrics']) {
@@ -116,7 +106,6 @@
         changed.add(same[0]);
       }
     }
-    if (readOnly) return;
     try {
       for (const song of changed) await store.saveQuietly('repertoire', song);
     } catch (err) { /* storage full, or the server failed: connected again next time */ }
@@ -158,7 +147,7 @@
     const stored = await store.get('repertoire', song.id) || song;
     const [own, lyrics] = await Promise.all([store.list('sheets'), store.list('lyrics')]);
     const ref = stored.sheet;
-    const found = ref && (ref.source === 'archive' ? store.onServer : own.some(s => s.id === ref.id));
+    const found = ref && (ref.source === 'archive' ? store.hasArchive : own.some(s => s.id === ref.id));
     const versions = found
       ? own.filter(s => s.based_on && s.based_on.id === ref.id && (s.based_on.source || 'archive') === ref.source)
       : [];
@@ -253,23 +242,19 @@
   /* ---------- Addresses ---------- */
   function sheetHref(sheet) {
     const id = encodeURIComponent(sheet.id);
-    if (sheet.source === 'archive') return `/sheets/${id}`;
-    return readOnly ? `/drafts/${id}` : `/draft?mode=edit#${id}`;
+    return sheet.source === 'archive' ? `/sheets/${id}` : `/draft?mode=edit#${id}`;
   }
-  function lyricsHref(doc) {
-    const id = encodeURIComponent(doc.id);
-    return readOnly ? `/lyrics/${id}` : `/lyrics/edit#${id}`;
-  }
+  const lyricsHref = doc => `/lyrics/edit#${encodeURIComponent(doc.id)}`;
 
   /* ---------- The Lyrics and Lead Sheets pages ---------- */
   const TEXT = {
     sheet: {
       noneWith: 'No repertoire song has a lead sheet yet.',
       allHave: 'Every repertoire song has a lead sheet.',
-      unlinked: 'Lead sheets not connected to a song.' + (readOnly ? '' : ' Add their songs under Repertoire.'),
+      unlinked: 'Lead sheets not connected to a song. Add their songs under Repertoire.',
       write: 'Make its lead sheet',
-      // The admin's sheets are on the server from the first save.
-      newHref: song => (store.onServer
+      // The admin's sheets are in the archive from the first save.
+      newHref: song => (store.hasArchive
         ? `/sheets/new?mode=edit&song=${encodeURIComponent(song.id)}`
         : `/draft?mode=edit&song=${encodeURIComponent(song.id)}#new`),
       href: sheetHref,
@@ -277,7 +262,7 @@
     lyrics: {
       noneWith: 'No repertoire song has lyrics yet.',
       allHave: 'Every repertoire song has lyrics.',
-      unlinked: 'Lyrics not connected to a song.' + (readOnly ? '' : ' Add a song with the same title under Repertoire.'),
+      unlinked: 'Lyrics not connected to a song. Add a song with the same title under Repertoire.',
       write: 'Write the lyrics',
       newHref: song => `/lyrics/edit?song=${encodeURIComponent(song.id)}#new`,
       href: lyricsHref,
@@ -291,12 +276,12 @@
     return el;
   }
 
-  // A card linking to `href`, or a plain one without.
+  // A card linking to `href`.
   function card(title, artist, href, { search = '' } = {}) {
     const li = mk('li', 'setlist-card leadsheet-card library-card');
     li.dataset.search = [title, artist, search].filter(Boolean).join(' ').toLowerCase();
-    const link = mk(href ? 'a' : 'div', 'leadsheet-card__link');
-    if (href) link.href = href;
+    const link = mk('a', 'leadsheet-card__link');
+    link.href = href;
     const head = mk('div', 'setlist-card__header');
     head.appendChild(mk('span', '', title));
     link.appendChild(head);
@@ -313,9 +298,9 @@
 
   // A song without one: a dashed card that opens a new, unsaved one for it.
   function missingCard(kind, song) {
-    const li = card(song.title, song.artist, readOnly ? '' : TEXT[kind].newHref(song));
+    const li = card(song.title, song.artist, TEXT[kind].newHref(song));
     li.classList.add('library-card--empty');
-    if (!readOnly) li.firstChild.title = TEXT[kind].write;
+    li.firstChild.title = TEXT[kind].write;
     return li;
   }
 
@@ -340,9 +325,7 @@
     };
   }
 
-  const NO_SONGS = readOnly
-    ? 'The repertoire is empty.'
-    : 'Your repertoire is empty. Add your songs under Repertoire.';
+  const NO_SONGS = 'Your repertoire is empty. Add your songs under Repertoire.';
 
   function renderSections(container, library, kind) {
     const { has, missing, unlinked } = sections(library, kind);
@@ -392,7 +375,7 @@
   }
 
   window.Library = {
-    readOnly, load, docOf, songOf, songOfSheet, versionsOf, keyOf, connectNew, addSongFor,
+    load, docOf, songOf, songOfSheet, versionsOf, keyOf, connectNew, addSongFor,
     belongingsOf, removeSong,
     lyricsOfSheet, originalLyrics, sheetOfLyrics, practiceLinks, sheetHref, lyricsHref,
     card, section, sections, renderSections, wireSearch, reloadOnReturn, NO_SONGS,

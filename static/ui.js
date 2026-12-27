@@ -95,7 +95,6 @@
    *   status(text, isError)
    *   initial         the snapshot already on the server (default: the
    *                   current one; null when nothing is saved yet)
-   *   readOnly        never saves (optional)
    *   delay, retry    ms; with retry, failures other than a refusal (400)
    *                   are tried again after that long
    */
@@ -114,7 +113,6 @@
     function save(keepalive = false) {
       clearTimeout(timer);
       timer = null;
-      if (opts.readOnly) return Promise.resolve();
       if (inFlight) { again = true; return inFlight; }
       const why = opts.blocked && opts.blocked();
       if (why) { status(why, false); return Promise.resolve(); }

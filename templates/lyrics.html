@@ -3,8 +3,7 @@
 {% block container_class %}container--full container--cards{% endblock %}
 {% block content %}
 {# The repertoire's lyrics, drawn by static/library.js. New songs are added
-   under Repertoire, so there's no + here. A viewer sees the
-   admin's, read-only. #}
+   under Repertoire, so there's no + here. #}
 <div class="setlists-toolbar leadsheets-toolbar">
   <h1>Lyrics</h1>
   <input type="search" id="library-search" class="leadsheets-search" placeholder="Search title or artist" aria-label="Search lyrics" autocomplete="off" />
@@ -13,7 +12,7 @@
 <div id="library" class="library library--lyrics"></div>
 <p id="library-search-empty" class="muted" hidden>Nothing matches your search.</p>
 
-{% if not role %}{% include "_backup.html" %}{% endif %}
+{% if not on_server %}{% include "_backup.html" %}{% endif %}
 {% endblock %}
 
 {% block scripts %}

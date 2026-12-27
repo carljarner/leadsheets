@@ -2,9 +2,9 @@
 repertoire songs and lyrics, one JSON file each:
 DATA_DIR/users/<user>/<kind>/<id>.json.
 
-For now the only user with a folder is the admin; viewers keep theirs in
-their browser. static/user-store.js has the same methods over either, so
-logins for everyone would only mean more folders here.
+For now the only user with a folder is the admin (web.owner says whose a
+request is about). Visitors keep theirs in their browser;
+static/user-store.js has the same methods over either.
 
 Sheets and setlists are the editor's and the setlist page's own documents,
 stored as they come apart from their id and timestamps, which are set here.

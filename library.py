@@ -1,7 +1,7 @@
 """The admin's library as the pages get it: the lead sheets, and the songs,
 versions and lyrics that go with them. The pages draw it themselves
-(static/library.js); everyone but the admin and the viewers keeps a library
-of their own in the browser."""
+(static/library.js); everyone but the admin keeps a library of their own in
+the browser."""
 
 from fastapi import Request
 
@@ -10,13 +10,13 @@ import sheets
 import user_store
 from errors import NotFound
 from user_store import ADMIN
-from web import can_view, is_admin, role
+from web import is_admin, owner
 
 
 def catalog(request: Request) -> list[dict]:
     """The lead sheets, as the pages list them and look them up. None for a
     visitor, who may not see them."""
-    if not can_view(request):
+    if not is_admin(request):
         return []
     own_sheets.settle(ADMIN)  # so that it has all of the admin's sheets
     return [
@@ -26,25 +26,18 @@ def catalog(request: Request) -> list[dict]:
 
 
 def for_page(request: Request) -> dict:
-    """window.LIBRARY: the lead sheets, and for a viewer the rest of the
-    admin's library too, to look at."""
-    found: dict = {"archive": catalog(request)}
-    if role(request) == "viewer":
-        found.update(
-            readOnly=True,
-            songs=user_store.summaries(ADMIN, "repertoire"),
-            sheets=user_store.summaries(ADMIN, "sheets"),
-            lyrics=user_store.summaries(ADMIN, "lyrics"),
-        )
-    return found
+    """window.LIBRARY: the lead sheets of the archive. The page reads the
+    rest of the library itself, from the user's store."""
+    return {"archive": catalog(request)}
 
 
 def mine(request: Request, *kinds: str) -> dict:
-    """The admin's own documents that the page starts by reading, to send
+    """The user's own documents that the page starts by reading, to send
     along with it instead of having it ask (static/user-store.js takes them
-    from there). Call it after for_page or catalog, which may move some
-    (own_sheets.settle). Nobody else has any on the server."""
-    return {kind: user_store.summaries(ADMIN, kind) for kind in kinds} if is_admin(request) else {}
+    from there). Call it after for_page or catalog, which may move some of the
+    admin's (own_sheets.settle). A visitor has none on the server."""
+    user = owner(request)
+    return {kind: user_store.summaries(user, kind) for kind in kinds} if user else {}
 
 
 def sheet_of(ref: dict) -> dict | None:

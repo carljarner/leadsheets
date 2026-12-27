@@ -3,15 +3,14 @@
 {% block container_class %}container--full{% endblock %}
 {% block content %}
 {# The lyrics editor (static/lyrics-editor.js), which loads the user's own
-   lyrics by the id in the URL's #fragment. A viewer gets the admin's with
-   the page (doc) and only reads them. #}
+   lyrics by the id in the URL's #fragment. #}
 <p class="no-print">
   <a class="back" href="/lyrics">&larr; Lyrics</a>
   <span id="lyrics-based-on" class="muted draft-based-on" hidden>&middot; Version of <a id="lyrics-based-on-link"></a></span>
 </p>
-<p id="lyrics-missing" class="muted" hidden>These lyrics aren't saved {{ 'any more' if role == 'admin' else 'in this browser' }}.</p>
+<p id="lyrics-missing" class="muted" hidden>These lyrics aren't saved {{ 'any more' if on_server else 'in this browser' }}.</p>
 
-<div id="lyrics-layout" class="lyrics-page{{ ' is-read-only' if role == 'viewer' }}" hidden>
+<div id="lyrics-layout" class="lyrics-page" hidden>
   {# Phones only (body.lyrics-viewer): read only, like a lead sheet's phone
      viewer: the song with a PDF button, the page, and Share below. #}
   <div class="viewer-bar only-viewer no-print">
@@ -27,7 +26,7 @@
      tools on the left, the page, and links and tips on the right. #}
   <div class="editor-layout lyrics-editor-layout">
     <div class="editor-palette editor-palette--left no-print">
-      <div class="edit-box lyrics-format edit-only" role="toolbar" aria-label="Lyrics formatting">
+      <div class="edit-box lyrics-format" role="toolbar" aria-label="Lyrics formatting">
         <div class="eb-head"><span class="eb-head-title">Format</span></div>
         <div class="eb-seg mode-seg">
           <button type="button" class="eb-btn lyrics-tool eb-btn--on" data-block="line" aria-pressed="true" title="Normal text (⌘⌥0 / Ctrl+Alt+0)">Text</button>
@@ -40,7 +39,7 @@
         </div>
       </div>
       <button type="button" id="lyrics-print" class="btn-small practice-print">Print</button>
-      <div id="lyrics-status" class="eb-hint save-status lyrics-status edit-only" role="status"></div>
+      <div id="lyrics-status" class="eb-hint save-status lyrics-status" role="status"></div>
     </div>
 
     <div class="page-column">
@@ -59,7 +58,7 @@
         </article>
       </div>
       <p id="lyrics-long-note" class="muted lyrics-note no-print" hidden>Longer than one page: printed, it continues on page 2.</p>
-      <button type="button" id="lyrics-delete" class="danger btn-small sheet-delete edit-only no-print" hidden>Delete</button>
+      <button type="button" id="lyrics-delete" class="danger btn-small sheet-delete no-print" hidden>Delete</button>
     </div>
 
     <div class="editor-palette editor-palette--side lyrics-side no-print">
@@ -75,7 +74,7 @@
           <div id="lyrics-follows" class="eb-hint lyrics-follows" hidden>The same as the original until you change it.</div>
         </div>
       </div>
-      <div class="edit-box lyrics-tips edit-only">
+      <div class="edit-box lyrics-tips">
         <div class="eb-head"><span class="eb-head-title">Tips</span></div>
         <ul>
           <li>Type <b>[Chorus]</b> on its own line and press Enter to make it a section.</li>
@@ -108,8 +107,6 @@
 {% block scripts %}
 <script>
   window.LIBRARY = {{ library|tojson }};
-  window.LYRICS_DOC = {{ doc|tojson }};
-  window.LYRICS_LINKS = {{ links|tojson }};
 </script>
 <script src="{{ static('ui.js') }}"></script>
 <script src="{{ static('user-store.js') }}"></script>

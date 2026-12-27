@@ -3,13 +3,14 @@
 from fastapi import APIRouter, Form, Request
 from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse
 
-from web import env_list, matches, page
+from limits import Limit
+from web import address, env_list, matches, page
 
 ADMIN_PASSWORDS = env_list("ADMIN_PASSWORD")
-# Optional: sees what the admin sees, read-only.
-VIEWER_PASSWORDS = env_list("VIEWER_PASSWORD")
 if not ADMIN_PASSWORDS:
     raise RuntimeError("ADMIN_PASSWORD must be set.")
+# Per IP address. While it's reached, the right password is refused too.
+_wrong_passwords = Limit(most=10, seconds=15 * 60)
 
 router = APIRouter()
 
@@ -31,12 +32,15 @@ async def login_form(request: Request):
 
 @router.post("/login")
 async def login(request: Request, password: str = Form("")):
-    if matches(password, ADMIN_PASSWORDS):
-        request.session["role"] = "admin"
-    elif matches(password, VIEWER_PASSWORDS):
-        request.session["role"] = "viewer"
-    else:
+    who = address(request)
+    if _wrong_passwords.reached(who):
+        error = "Too many wrong passwords. Try again in 15 minutes."
+        return page(request, "login.html", status_code=429, error=error)
+    if not matches(password, ADMIN_PASSWORDS):
+        _wrong_passwords.count(who)
         return page(request, "login.html", status_code=401, error="Wrong password")
+    _wrong_passwords.forget(who)
+    request.session["role"] = "admin"
     return RedirectResponse("/sheets", status_code=303)
 
 

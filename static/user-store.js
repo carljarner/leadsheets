@@ -13,10 +13,11 @@
  *   lyrics   -- { title, artist, key, blocks } (lyrics.py). Those changed for a
  *               version of a sheet have the version's id (Library.lyricsOfSheet)
  *
- * Viewers keep them in this browser's localStorage. The admin keeps them on
+ * Visitors keep them in this browser's localStorage. The admin keeps them on
  * the server (/me/<kind>/<id>, see user_store.py), so they're the same on
- * every device; base.html sets window.LEADSHEETS_SERVER_STORE for the admin,
- * with the lists the page starts by reading, so it needn't fetch them.
+ * every device; base.html sets window.LEADSHEETS_SERVER_STORE for whoever has
+ * their things there, with the lists the page starts by reading, so it needn't
+ * fetch them. The admin has the archive too (LEADSHEETS_HAS_ARCHIVE).
  * Both backends have the same methods and every method returns a Promise,
  * so the pages don't care which one they get. Records carry a random id and
  * updated_at, which is all that merging (Import, or the admin's first visit
@@ -155,7 +156,7 @@
     };
   })();
 
-  /* ---------- On the server (the admin) ---------- */
+  /* ---------- On the server ---------- */
   const server = (function () {
     const url = (kind, id, query = '') => `/me/${kind}${id ? '/' + encodeURIComponent(id) : ''}${query}`;
     async function check(resp) {
@@ -222,6 +223,8 @@
 
   /* ---------- The store ---------- */
   const onServer = !!window.LEADSHEETS_SERVER_STORE;
+  // The admin's sheets are in the archive, apart from versions.
+  const hasArchive = onServer && !!window.LEADSHEETS_HAS_ARCHIVE;
   const backend = onServer ? server : browser;
 
   // Merges records in: matched by id, and of two copies the newer
@@ -259,7 +262,7 @@
       localStorage.setItem(UPLOADED_KEY, new Date().toISOString());
     } catch (err) { /* storage blocked or the server failed: try again next time */ }
   }
-  const ready = onServer ? uploadBrowserRecords() : Promise.resolve();
+  const ready = hasArchive ? uploadBrowserRecords() : Promise.resolve();
 
   // Versions whose original is gone -- deleted from the archive, or one of
   // the user's own sheets deleted -- become sheets of their own. Stored with
@@ -267,7 +270,7 @@
   // own originals are checked. The server does this for the admin's
   // (own_sheets.py).
   async function forgetLostOriginals(archiveIds) {
-    if (onServer) return;
+    if (hasArchive) return;
     const inArchive = new Set(archiveIds || []);
     const sheets = await backend.list('sheets');
     const own = new Set(sheets.map(s => s.id));
@@ -295,6 +298,8 @@
     displayTitle,
     // True when the user's things are on the server, not in this browser.
     onServer,
+    // True for the admin, who also has the archive and what belongs to it.
+    hasArchive,
 
     // What there is of a kind: enough of each record to list it, newest first ...
     async list(kind) { await ready; return backend.list(kind); },
@@ -321,7 +326,7 @@
     async remove(kind, id) {
       await ready;
       // A version takes the lyrics changed for it along. The server does that
-      // itself for the admin's (routes/me.py).
+      // itself (routes/me.py).
       const sheet = kind === 'sheets' && !onServer ? await backend.get(kind, id) : null;
       await backend.remove(kind, id);
       if (sheet && sheet.based_on) await backend.remove('lyrics', id);

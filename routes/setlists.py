@@ -8,9 +8,7 @@ from fastapi.responses import HTMLResponse, Response
 
 import library
 import shares
-import user_store
-from user_store import ADMIN
-from web import is_admin, page, role
+from web import is_admin, page
 
 router = APIRouter()
 
@@ -43,21 +41,17 @@ def _setlist_page(request: Request, name: str) -> Response:
     return page(
         request,
         name,
-        library={"archive": library.catalog(request)},
+        library=library.for_page(request),
         mine=library.mine(request, "sheets", "setlists"),
     )
 
 
 @router.get("/setlist/live", response_class=HTMLResponse)
 async def setlist_live_page(request: Request):
-    # The setlist on stage: its charts (or lyrics) one song at a time. A
-    # viewer's setlist plays the admin's sheets, so it gets their lyrics too.
-    found = library.for_page(request)
-    if role(request) == "viewer":
-        found["lyrics"] = user_store.list_docs(ADMIN, "lyrics")
+    # The setlist on stage: its charts (or lyrics) one song at a time.
     return page(
         request,
         "setlist_live.html",
-        library=found,
+        library=library.for_page(request),
         mine=library.mine(request, "repertoire", "sheets", "lyrics", "setlists"),
     )

@@ -2,6 +2,7 @@
 as what, and reading and answering requests."""
 
 import hashlib
+import ipaddress
 import json
 import mimetypes
 import os
@@ -14,6 +15,7 @@ from fastapi.responses import JSONResponse, Response
 from fastapi.templating import Jinja2Templates
 
 from errors import NotFound, Refused
+from user_store import ADMIN
 
 # Python 3.12 doesn't know these by itself, and the Docker image has no list of
 # its own to look in, so the fonts would be sent as application/octet-stream.
@@ -39,29 +41,54 @@ def matches(value: str, candidates: list[str]) -> bool:
 # work anyway.
 
 def role(request: Request) -> str | None:
-    """"admin", "viewer" or, for a visitor, None."""
-    return request.session.get("role")
+    """"admin" or, for a visitor, None."""
+    # Until December 2026 there were viewers too, who could look at the
+    # admin's library. A login lasts 90 days, so one of theirs may still turn
+    # up: it counts as a visitor's.
+    return "admin" if request.session.get("role") == "admin" else None
 
 
 def is_admin(request: Request) -> bool:
     return role(request) == "admin"
 
 
-def can_view(request: Request) -> bool:
-    """The admin, or a viewer: may see the archive and the admin's versions,
-    repertoire, lyrics and Arrangements. Only the admin may change them."""
-    return role(request) in ("admin", "viewer")
+def owner(request: Request) -> str | None:
+    """Whose own things on the server (user_store.py) the request is about.
+    None for a visitor, who has theirs in the browser. It isn't the same as
+    being the admin, which is about the archive: ask this one for what
+    everyone with a folder has, and is_admin for what only the admin has."""
+    return ADMIN if is_admin(request) else None
+
+
+def require_owner(request: Request) -> str:
+    user = owner(request)
+    if user is None:
+        raise HTTPException(status_code=403, detail="Log in first.")
+    return user
 
 
 def require_view(request: Request) -> None:
+    """For what only the admin may see: the archive and Arrangements."""
     # A 404, so nobody else can tell what exists.
-    if not can_view(request):
+    if not is_admin(request):
         raise NotFound
 
 
 def require_admin(request: Request) -> None:
     if not is_admin(request):
         raise HTTPException(status_code=403, detail="Only the admin can change the archive.")
+
+
+def address(request: Request) -> str:
+    """Where the request comes from, for counting attempts (limits.py): the
+    IP address the proxy passes on. It drops one the sender claims to have."""
+    host = request.client.host if request.client else ""
+    try:
+        ip = ipaddress.ip_address(host)
+    except ValueError:
+        return host
+    # One home has a whole /64 of IPv6 addresses to pick from.
+    return str(ipaddress.ip_network((ip, 64), strict=False)) if ip.version == 6 else host
 
 
 # ── Pages ─────────────────────────────────────────────────────────────
@@ -88,7 +115,8 @@ def is_current(name: str, query: str) -> bool:
 
 templates = Jinja2Templates(
     directory="templates",
-    context_processors=[lambda request: {"role": role(request)}],
+    # `on_server`: whether the user's own things are there, not in the browser.
+    context_processors=[lambda request: {"role": role(request), "on_server": owner(request) is not None}],
 )
 templates.env.globals["static"] = static_url
 # Pages get their data as {{ value|tojson }}, which is safe inside <script>.
@@ -100,8 +128,8 @@ templates.env.policies["json.dumps_kwargs"] = {
 
 def page(request: Request, name: str, status_code: int = 200, **context) -> Response:
     response = templates.TemplateResponse(request, name, context, status_code=status_code)
-    if can_view(request):
-        # These pages have the admin's data in them. Back must not bring up a
+    if owner(request):
+        # These pages have the user's data in them. Back must not bring up a
         # kept copy from before a change, which could then be saved over it.
         response.headers["Cache-Control"] = "no-store"
     return response

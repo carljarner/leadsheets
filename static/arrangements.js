@@ -25,7 +25,8 @@
 (function () {
   'use strict';
 
-  // A viewer (canEdit false) only opens and downloads.
+  // With canEdit false (a share link) the files can only be opened and
+  // downloaded.
   const { folders: foldersBySheet, maxMb, canEdit, baseUrl = '/arrangements' } = window.ARRANGEMENTS;
   const ALLOWED_EXTS = ['pdf', 'mscz', 'mscx'];
   const OPEN_KEY = 'arrangements-open';
@@ -219,7 +220,7 @@
     };
     add('Repertoire', has, { empty: library.songs.length ? 'No repertoire song has arrangements yet.' : Library.NO_SONGS });
     if (library.songs.length) add('Missing', missing, { empty: 'Every repertoire song has arrangements.' });
-    if (unlinked.length) add('Not connected', unlinked, { hint: 'Lead sheets not connected to a song.' + (canEdit ? ' Add their songs under Repertoire.' : '') });
+    if (unlinked.length) add('Not connected', unlinked, { hint: 'Lead sheets not connected to a song. Add their songs under Repertoire.' });
   }
 
   function rerenderCard(sheet) {

@@ -5,7 +5,7 @@ from fastapi.responses import HTMLResponse
 
 import arrangements
 import library
-from web import can_view, page
+from web import is_admin, page
 
 router = APIRouter()
 
@@ -15,7 +15,7 @@ async def repertoire_page(request: Request):
     # Which songs have arrangements, by their lead sheet's id or their own
     # (see arrangements.py). None for a visitor, who has no Arrangements.
     files = None
-    if can_view(request):
+    if is_admin(request):
         files = {
             sheet_id: sum(len(f["files"]) for f in folders)
             for sheet_id, folders in arrangements.list_all().items()

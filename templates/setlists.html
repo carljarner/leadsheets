@@ -22,7 +22,7 @@
   <p id="setlists-past-empty" class="muted" hidden>No past setlists.</p>
 </section>
 
-{% if role != 'admin' %}{% include "_backup.html" %}{% endif %}
+{% if not on_server %}{% include "_backup.html" %}{% endif %}
 {% endblock %}
 
 {% block scripts %}

@@ -3,20 +3,14 @@
 A lead sheet editor and setlist tool, split out of the James Band intern
 app. The tool is public and needs no login. The archive of sheets is
 private: only the admin sees it. The admin logs in at `/login`, which
-nothing links to.
+nothing links to. After 10 wrong passwords from the same IP address it
+refuses every login from there for 15 minutes.
 
 How the code works (internals, contracts, landmines) is in `CLAUDE.md` and
 `.claude/rules/`; this file is about what the site does and how it's run.
 
-A **viewer** logs in there too, with the viewer password, and sees what the
-admin sees, read-only: the repertoire, the lyrics, the archive and the
-admin's versions in Practice mode (no Customize, versions at `/drafts/{id}`)
-and the Arrangements tab, where files can be opened and downloaded. Lead Sheets
-ends with the viewer's own sheets (in their browser, as for any visitor).
-Every write is the admin's alone.
-
-The tabs are Setlist, Lyrics, Lead Sheets, Arrangements (admin and viewers)
-and Repertoire. The **repertoire** is the list of songs you play, and the
+The tabs are Setlist, Lyrics, Lead Sheets, Arrangements (admin only) and
+Repertoire. The **repertoire** is the list of songs you play, and the
 other tabs mirror it: **Repertoire** (the songs that have one) and
 **Missing** (the songs that don't, each a link to make it). New songs are
 only added under Repertoire, so Lyrics and Lead Sheets have no **+**. Lyrics
@@ -72,10 +66,9 @@ which is only there when there are any.
   4-bar rest inside one bar. **Customize** makes your own version of a sheet
   to change as you like, with lyrics of its own too. If the original is
   deleted, its versions become sheets of their own.
-  To anyone but the admin and viewers, `/sheets/{id}` and `/sheets/{id}/json`
+  To anyone but the admin, `/sheets/{id}` and `/sheets/{id}/json`
   return 404 (the "Link is expired" page in a browser).
-- **Arrangements** (`/arrangements`, admin; read-only for a viewer): sheet
-  music for each repertoire song, and for the admin's sheets that belong to
+- **Arrangements** (`/arrangements`, admin only): sheet music for each repertoire song, and for the admin's sheets that belong to
   none. A card holds named, collapsible folders (e.g. "MatRevy 26 - 0.5 op")
   of PDF and MuseScore files, up to 15 MB each. Deleting a sheet deletes its
   arrangements.
@@ -123,6 +116,15 @@ two backends with the same methods:
 Every record has a random id and `updated_at`, so giving visitors accounts
 later means a folder per user and the same merge to upload their browsers.
 
+### www.leadsheets.dk
+
+It only leads to leadsheets.dk, at the same page. Until December 2026 it was
+the site too, and a browser keeps what is made at each of the two apart. So
+the page there first copies the visitor's things across (nothing is deleted at
+www). If that fails it says so and offers **Export backup**. That is why both
+addresses must stay on the app in Coolify, with Coolify's own redirect between
+them off.
+
 ### Embedding the editor
 
 Another site can run the editor with its own storage. matematikrevy.dk's band
@@ -168,7 +170,6 @@ the files themselves. The ids match the James Band intern app's.
 | Variable | |
 |---|---|
 | `ADMIN_PASSWORD` | Admin login (comma-separated for several) |
-| `VIEWER_PASSWORD` | Optional read-only viewer login (comma-separated for several) |
 | `SESSION_SECRET` | A long random string: `python3 -c "import secrets; print(secrets.token_hex(32))"` |
 | `API_TOKEN` | Tokens for the read API, comma-separated, one per consumer |
 | `DATA_DIR` | `/data` in production. Defaults to `./data` |
@@ -178,7 +179,7 @@ the files themselves. The ids match the James Band intern app's.
 
 ```bash
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
-ADMIN_PASSWORD=a VIEWER_PASSWORD=v SESSION_SECRET=s API_TOKEN=t \
+ADMIN_PASSWORD=a SESSION_SECRET=s API_TOKEN=t \
   .venv/bin/uvicorn app:app --reload --port 10001
 ```
 
@@ -201,7 +202,9 @@ ADMIN_PASSWORD=a VIEWER_PASSWORD=v SESSION_SECRET=s API_TOKEN=t \
    - Persistent Storage: directory mount from `/srv/leadsheets/data` to `/data`.
    - Environment variables: the ones in the table above, with
      `DATA_DIR=/data` and `SECURE_COOKIES=1`.
-   - Domains: `https://leadsheets.dk,https://www.leadsheets.dk`.
+   - Domains: `https://leadsheets.dk,https://www.leadsheets.dk`. Direction:
+     **Allow www & non-www**, since the app leads www on by itself (see
+     "www.leadsheets.dk" above).
 6. **Auto-deploy:** a deploy key gets no push webhook by itself. Copy the URL
    and secret from the resource's **Webhooks** tab into the repo's
    **Settings → Webhooks** on GitHub (content type `application/json`).

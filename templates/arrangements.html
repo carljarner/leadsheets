@@ -3,14 +3,11 @@
 {% block container_class %}container--full container--cards{% endblock %}
 {% block content %}
 {# Sheet music for each repertoire song, drawn by static/arrangements.js.
-   The admin's; a viewer's is read-only. #}
+   Only the admin's. #}
 <div class="setlists-toolbar leadsheets-toolbar">
   <h1>Arrangements</h1>
   <input type="search" id="library-search" class="leadsheets-search" placeholder="Search title or artist" aria-label="Search arrangements" autocomplete="off" />
 </div>
-{% if not can_edit %}
-<p class="muted arr-hint">Sheet music for each song. Open a PDF or download any file.</p>
-{% endif %}
 
 <div id="arr-library" class="library"></div>
 <p id="library-search-empty" class="muted" hidden>Nothing matches your search.</p>
@@ -35,8 +32,7 @@
   window.ARRANGEMENTS = {
     folders: {{ folders|tojson }},
     maxMb: {{ max_mb }},
-    // Viewers only open and download.
-    canEdit: {{ 'true' if can_edit else 'false' }},
+    canEdit: true,
   };
 </script>
 <script src="{{ static('ui.js') }}"></script>

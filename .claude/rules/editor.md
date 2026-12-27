@@ -11,8 +11,8 @@ paths:
 # The editor (`static/leadsheet-editor.js`)
 
 One IIFE (~6000 lines) that draws a sheet as SVG and edits it. Used by
-`sheet.html` (an archive sheet, a new one of the admin's, a version for a
-viewer, a share link's chart),
+`sheet.html` (an archive sheet, a new one of the admin's, a share link's
+chart),
 `draft.html` (the user's own sheets, `/draft#<id>`), off screen by the
 setlist pages for PDFs, and **copied unchanged into MatRevy**
 (`vendor/leadsheets/`) **and James Band** (`intern/static/vendor/leadsheets/`,

@@ -10,7 +10,7 @@ paths:
 
 Sheet music (PDF / MuseScore) for each repertoire song and each of the
 admin's sheets, in named folders. Ported from MatRevy's Bandet → Arkiv tab, so the
-two look alike on purpose. Admin writes; viewers read; a visitor gets 404.
+two look alike on purpose. The admin's alone; a visitor gets 404.
 
 - **Storage**: `DATA_DIR/arrangements/<sheet_id>/index.json` =
   `{folders: [{id, name, created_at, files: [{id, name, ext, size,

@@ -46,15 +46,12 @@
     } else {
       const library = await Library.load();
       ({ setlist } = await openSetlist());
-      // The library has the user's own sheets, but a viewer's is the admin's.
-      ({ sheetFor } = await loadSheets(Library.readOnly ? null
-        : library.versions.concat(library.sheets.filter(s => s.source === 'local'))));
+      ({ sheetFor } = await loadSheets(library.versions.concat(library.sheets.filter(s => s.source === 'local'))));
       load = row => loadSheet(row, store.displayTitle(sheetFor(row)));
       lyricsFor = async row => {
         const source = row.source === 'local' ? 'local' : 'archive';
         const doc = Library.lyricsOfSheet(library, Object.assign({}, sheetFor(row), { source }));
-        // A viewer's come with the page, whole.
-        return !doc || doc.blocks ? doc : store.get('lyrics', doc.id);
+        return doc && store.get('lyrics', doc.id);
       };
     }
     if (!setlist) return null;

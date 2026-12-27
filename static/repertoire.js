@@ -4,7 +4,6 @@
  */
 (async function () {
   const store = window.leadsheetStore;
-  const readOnly = Library.readOnly;
   const body = document.getElementById('repertoire-body');
   const saveStatus = document.getElementById('save-status');
   Library.reloadOnReturn();
@@ -82,7 +81,6 @@
       input.dataset.field = name;
       input.maxLength = 200;
       input.value = song[name] || '';
-      input.readOnly = readOnly;
       input.setAttribute('aria-label', name[0].toUpperCase() + name.slice(1));
       td.appendChild(input);
       row.appendChild(td);
@@ -91,7 +89,6 @@
     const keyCell = mk('td');
     const select = Keys.makeKeySelect(song.key || '');
     select.dataset.field = 'key';
-    select.disabled = readOnly;
     select.setAttribute('aria-label', 'Key');
     keyCell.appendChild(select);
     row.appendChild(keyCell);
@@ -102,15 +99,13 @@
       row.appendChild(td);
     }
 
-    if (!readOnly) {
-      const actions = mk('td', 'actions');
-      const del = mk('button', 'row-delete', '×');
-      del.type = 'button';
-      del.title = 'Remove from the repertoire';
-      del.setAttribute('aria-label', 'Remove from the repertoire');
-      actions.appendChild(del);
-      row.appendChild(actions);
-    }
+    const actions = mk('td', 'actions');
+    const del = mk('button', 'row-delete', '×');
+    del.type = 'button';
+    del.title = 'Remove from the repertoire';
+    del.setAttribute('aria-label', 'Remove from the repertoire');
+    actions.appendChild(del);
+    row.appendChild(actions);
     syncRow(row, song);
     return row;
   }
@@ -182,8 +177,6 @@
     });
   });
   applySort();
-
-  if (readOnly) return;
 
   /* ---------- Autosave ---------- */
   // Each row saves on its own (UI.autosave): typing waits a moment, the key

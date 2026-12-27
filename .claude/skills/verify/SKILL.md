@@ -12,7 +12,7 @@ Chromium, collecting console errors and `pageerror` events.
 
 ```bash
 # from the repo root; background it
-ADMIN_PASSWORD=a VIEWER_PASSWORD=v SESSION_SECRET=s API_TOKEN=t \
+ADMIN_PASSWORD=a SESSION_SECRET=s API_TOKEN=t \
   .venv/bin/uvicorn app:app --port 10001
 ```
 
@@ -20,7 +20,8 @@ ADMIN_PASSWORD=a VIEWER_PASSWORD=v SESSION_SECRET=s API_TOKEN=t \
 - Data is `./data` (gitignored). For real sheets first run
   `rsync -a web-1:/srv/leadsheets/data/ data/`. Local saves only touch
   `./data`, never the live site.
-- Stop it afterwards (`pkill -f 'uvicorn app:app --port 10001'`).
+- Stop it afterwards (`pkill -f 'uvicorn app:app --port 10001'`). In a script, wait for the
+  tests by their own PIDs: a bare `wait` also waits for the server.
 
 ## Drive
 
@@ -37,12 +38,12 @@ page.on('pageerror', e => errors.push(`${page.url()} ${e.message}`));
 page.on('console', m => { if (m.type() === 'error') errors.push(`${page.url()} ${m.text()}`); });
 // Log in for real: the form is plain, the session is a cookie.
 await page.goto('http://127.0.0.1:10001/login');
-await page.fill('input[name=password]', 'a');            // 'v' for the viewer
+await page.fill('input[name=password]', 'a');
 await Promise.all([page.waitForURL('**/sheets'), page.click('button[type=submit]')]);
 ```
 
 Check each role that the change touches: **visitor** (a fresh context, no
-login), **viewer** (`v`) and **admin** (`a`). Visitors' sheets live in that
+login) and **admin** (`a`). Visitors' sheets live in that
 context's localStorage, the admin's in `./data/users/admin/`.
 
 ## Pages
@@ -63,6 +64,13 @@ change touches gig pages. Probe the API with
 - Open contexts with `reducedMotion: 'reduce'`. Otherwise the cross-fade
   between pages stops headless Chromium's animation frames after a link is
   followed, and every later click times out.
+- After 10 wrong passwords the login is closed for 15 minutes, also to the
+  right one. Restarting the app opens it.
+- www (`routes/www.py`) goes by the `Host` header. In Chromium,
+  `launch({ args: ['--host-resolver-rules=MAP *.leadsheets.test 127.0.0.1, MAP leadsheets.test 127.0.0.1'] })`
+  makes `http://www.leadsheets.test:10001` and `http://leadsheets.test:10001`
+  two addresses of one site, as on the real one. WebKit has no such flag and
+  needs a small proxy. Check both: Safari is the strictest about storage.
 - To leave `./data` alone, copy it and set `DATA_DIR` to the copy.
 - The editor is Practice-only under 1200 px wide: use a wide viewport to
   test Edit mode.

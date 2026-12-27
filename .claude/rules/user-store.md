@@ -10,18 +10,23 @@ paths:
 `window.leadsheetStore`: one interface, two backends, every method returns a
 Promise, so pages don't care which they get.
 
-- **Browser backend** (everyone but the admin): localStorage, one entry per
+- **Browser backend** (everyone without a folder on the server): localStorage, one entry per
   record (`leadsheets:draft:<id>`, `leadsheets:setlist:<id>`,
   `leadsheets:song:<id>`, `leadsheets:lyric:<id>`) plus an index per kind
   (`leadsheets:drafts`, `leadsheets:setlists`, ...). The sheet keys are
   the old draft keys on purpose: **never rename a localStorage key**, or
   visitors lose their sheets (there's no other copy). Schema changes go
   through `migrate()` and `leadsheets:store-version`.
-- **Server backend** (admin, when `base.html` sets
-  `window.LEADSHEETS_SERVER_STORE`): `/me/<kind>/<id>` (GET/PUT/DELETE) →
-  `user_store.py` → `DATA_DIR/users/admin/<kind>/<id>.json`. The first visit
-  after logging in uploads what the browser held, once
+- **Server backend** (when `base.html` sets
+  `window.LEADSHEETS_SERVER_STORE`, for whoever `web.owner` names, today only
+  the admin): `/me/<kind>/<id>` (GET/PUT/DELETE) → `user_store.py` →
+  `DATA_DIR/users/<owner>/<kind>/<id>.json`. The admin's first visit after
+  logging in uploads what the browser held, once
   (`leadsheets:uploaded-to-server`).
+- **`store.onServer` or `store.hasArchive`?** The first is where the user's own
+  things are, the second whether they're the admin (new sheets go to the
+  archive, the browser is uploaded unasked, there are Arrangements). Don't use
+  one for the other.
 - **`list(kind)` is for lists, `all(kind)` for whole records.** On the server
   a list leaves out the long fields (`user_store.summaries`: no `elements`,
   no `blocks`); `?whole=1` has them.
@@ -46,8 +51,12 @@ Promise, so pages don't care which they get.
   gone into a sheet of its own (drops `based_on`). Always pass the whole
   archive the user can see: a partial list would cut real versions loose.
   For a visitor that list is empty on purpose.
-- Deleting a sheet or a song on the server also deletes its arrangements;
-  deleting a setlist also revokes its share link (`doc_delete` in
-  `routes/me.py`).
+- Deleting the admin's sheet or song also deletes its arrangements; deleting
+  the admin's setlist also revokes its share link (`doc_delete` in
+  `routes/me.py`). **Only for `user == ADMIN`**: both are found by the id
+  alone, and another owner can save a record with any id, so without that
+  check deleting it would delete the admin's.
+- What was saved in a browser at www.leadsheets.dk is copied to the site by
+  `routes/www.py` (see `server.md`), with `importAll`, so by the same merge.
 - Storage can be blocked or full: reads fall back to nothing, writes reject,
   and the editor shows "Couldn't save in this browser".

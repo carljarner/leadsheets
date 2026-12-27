@@ -3,16 +3,14 @@
 {% block container_class %}container--full container--cards{% endblock %}
 {% block content %}
 {# The user's songs, one row each, saved as they're typed
-   (static/repertoire.js). A viewer sees the admin's, read-only. Lyrics,
-   Lead Sheets and Arrangements are sorted by these songs. #}
+   (static/repertoire.js). Lyrics, Lead Sheets and Arrangements are sorted
+   by these songs. #}
 <div class="setlists-toolbar">
   <h1>Repertoire</h1>
-  {% if role != 'viewer' %}
   <div class="leadsheets-toolbar-actions">
     <button type="button" id="from-sheets" class="btn-small" hidden>Add from lead sheets</button>
     <button type="button" id="new-song" class="add-row-btn add-row-btn--inline" title="Add a song" aria-label="Add a song"></button>
   </div>
-  {% endif %}
 </div>
 
 <div class="repertoire-toolbar">
@@ -31,15 +29,14 @@
         <th class="has-cell">Lyrics</th>
         <th class="has-cell">Sheets</th>
         {% if files is not none %}<th class="has-cell">Arr</th>{% endif %}
-        {% if role != 'viewer' %}<th></th>{% endif %}
+        <th></th>
       </tr>
     </thead>
     <tbody id="repertoire-body"></tbody>
   </table>
 </div>
-<p id="repertoire-empty" class="muted" hidden>{{ "The repertoire is empty." if role == "viewer" else "No songs yet. Press + to add the first one." }}</p>
+<p id="repertoire-empty" class="muted" hidden>No songs yet. Press + to add the first one.</p>
 
-{% if role != 'viewer' %}
 <button type="button" id="add-song" class="add-row-btn" title="Add a song" aria-label="Add a song"></button>
 
 {# The + at the top asks for the song here; the one under the table adds an
@@ -88,9 +85,8 @@
     </div>
   </div>
 </div>
-{% endif %}
 
-{% if not role %}{% include "_backup.html" %}{% endif %}
+{% if not on_server %}{% include "_backup.html" %}{% endif %}
 {% endblock %}
 
 {% block scripts %}

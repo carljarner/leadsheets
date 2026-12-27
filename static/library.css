@@ -548,7 +548,6 @@ table.setlist-table select option { background: var(--surface); color: var(--tex
 .date-picker__clear { width: 100%; margin-top: 0.75rem; }
 
 /* ---------- Arrangements ---------- */
-.arr-hint { margin: 0.25rem 0 0.5rem; }
 /* Three to a row; an open card grows downward in place, like MatRevy's. */
 .arr-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; }
 .setlist-card.arr-card { padding: 0; }
@@ -1735,15 +1734,9 @@ body.lyrics-viewer .lyrics-sheet {
 /* Safari doesn't balance columns in a flex item (see .live__lyrics). */
 body.lyrics-viewer .lyrics-sheet.is-long { display: block; }
 body.lyrics-viewer .lyrics-field:empty::before,
-body.lyrics-viewer .lyrics-body.is-empty::before,
-.is-read-only .lyrics-field:empty::before,
-.is-read-only .lyrics-body.is-empty::before { content: none; }
-body.lyrics-viewer .lyrics-key.is-empty,
-.is-read-only .lyrics-key.is-empty { visibility: hidden; }
-body.lyrics-viewer select.lyrics-key-select:disabled,
-.is-read-only select.lyrics-key-select:disabled { opacity: 1; color: inherit; -webkit-text-fill-color: currentColor; cursor: default; }
-.is-read-only select.lyrics-key-select:disabled:hover { background: transparent; }
-.is-read-only .edit-only { display: none !important; }
+body.lyrics-viewer .lyrics-body.is-empty::before { content: none; }
+body.lyrics-viewer .lyrics-key.is-empty { visibility: hidden; }
+body.lyrics-viewer select.lyrics-key-select:disabled { opacity: 1; color: inherit; -webkit-text-fill-color: currentColor; cursor: default; }
 #lyrics-links[hidden] { display: none; }
 
 @media print {

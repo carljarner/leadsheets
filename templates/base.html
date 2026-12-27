@@ -23,9 +23,9 @@
   {# A share link's pages (shared set) are the gig alone: no tabs, no login. #}
   <header class="topbar">
     <a href="{{ shared.base if shared else '/sheets' }}" class="topbar__brand">LEADSHEETS.DK</a>
-    {% if not shared and role in ('admin', 'viewer') %}
+    {% if not shared and role == 'admin' %}
     <form method="post" action="/logout" class="topbar__account">
-      <span class="topbar__role">{{ 'Admin' if role == 'admin' else 'Viewer' }}</span>
+      <span class="topbar__role">Admin</span>
       <button type="submit" class="btn-small">Log out</button>
     </form>
     {% endif %}
@@ -38,8 +38,8 @@
     <div class="main-nav__tabs page-tabs">
       <a href="/setlist" class="page-tabs__tab {{ 'is-active' if section == 'setlist' }}">Setlist</a>
       <a href="/lyrics" class="page-tabs__tab {{ 'is-active' if section == 'lyrics' }}">Lyrics</a>
-      <a href="/sheets" class="page-tabs__tab {{ 'is-active' if section in ('sheets', 'draft', 'drafts') }}"><span class="page-tabs__label" data-short="Sheets">Lead Sheets</span></a>
-      {% if role in ('admin', 'viewer') %}
+      <a href="/sheets" class="page-tabs__tab {{ 'is-active' if section in ('sheets', 'draft') }}"><span class="page-tabs__label" data-short="Sheets">Lead Sheets</span></a>
+      {% if role == 'admin' %}
       <a href="/arrangements" class="page-tabs__tab {{ 'is-active' if section == 'arrangements' }}"><span class="page-tabs__label" data-short="Arr" data-last>Arrangements</span></a>
       {% endif %}
       <a href="/repertoire" class="page-tabs__tab {{ 'is-active' if section == 'repertoire' }}"><span class="page-tabs__label" data-short="Rep">Repertoire</span></a>
@@ -72,10 +72,13 @@
   <main class="container {% block container_class %}{% endblock %}">
     {% block content %}{% endblock %}
   </main>
-  {% if role == 'admin' %}
-  {# The admin's own things live on the server (static/user-store.js); `mine`
-     is what the page would ask for right away. #}
-  <script>window.LEADSHEETS_SERVER_STORE = {{ (mine or {})|tojson }};</script>
+  {% if on_server %}
+  {# The user's own things live on the server (static/user-store.js); `mine`
+     is what the page would ask for right away. The admin has the archive too. #}
+  <script>
+    window.LEADSHEETS_SERVER_STORE = {{ (mine or {})|tojson }};
+    window.LEADSHEETS_HAS_ARCHIVE = {{ (role == 'admin')|tojson }};
+  </script>
   {% endif %}
   {% block scripts %}{% endblock %}
 </body>

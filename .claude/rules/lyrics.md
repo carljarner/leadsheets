@@ -19,8 +19,7 @@ to is on the song (`library.md`).
   starts). `serialize()` reads them from the page, `LyricsRender` draws them,
   `lyrics._clean_blocks` checks them on the server.
 - **Pages**: `/lyrics/edit#<id>` (`#new`, `?song=<id>` for a song's first
-  lyrics) loads from the store and saves by itself. `/lyrics/<id>` is the
-  same template for a viewer, with the lyrics in the page (`doc`), read-only.
+  lyrics) loads from the store and saves by itself.
 - **Lyrics have the versions their lead sheet has** (Carl's decision), and
   versions are only made, named and deleted on the lead sheet, so the lyrics
   page lists them but has no Customize. Until something is changed, a

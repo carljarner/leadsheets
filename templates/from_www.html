@@ -1,0 +1,34 @@
+<!doctype html>
+{# Only ever in a hidden frame on www.leadsheets.dk (www.html, routes/www.py).
+   It isn't one of the site's pages (base.html), so user-store.js uses this
+   browser's storage, also for the admin. #}
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>leadsheets.dk</title>
+</head>
+<body>
+  <script src="{{ static('user-store.js') }}"></script>
+  <script>
+    const www = {{ www|tojson }};
+    const store = window.leadsheetStore;
+    addEventListener('message', async e => {
+      if (e.origin !== www || e.source !== parent) return;
+      let answer = 'failed';
+      try {
+        // Of two copies the newer one stays, as with a backup.
+        await store.importAll(e.data);
+        for (const kind of ['sheets', 'setlists', 'repertoire', 'lyrics']) {
+          for (const doc of e.data[kind] || []) {
+            const stored = await store.get(kind, doc.id);
+            if (!stored || String(stored.updated_at || '') < String(doc.updated_at || '')) throw new Error(`${doc.id} isn't there.`);
+          }
+        }
+        answer = 'stored';
+      } catch (err) { /* storage full or blocked: www says so */ }
+      parent.postMessage(answer, www);
+    });
+    if (parent !== window) parent.postMessage('ready', www);
+  </script>
+</body>
+</html>

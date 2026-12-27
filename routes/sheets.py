@@ -12,7 +12,7 @@ import sheets
 import user_store
 from errors import NotFound
 from user_store import ADMIN
-from web import fresh_json, is_admin, page, read_json, require_admin, require_view, role
+from web import fresh_json, is_admin, page, read_json, require_admin, require_view
 
 router = APIRouter()
 
@@ -84,19 +84,16 @@ async def sheet_new_page(request: Request):
 def _sheet_page(request: Request, leadsheet_id: str, back: dict) -> Response:
     require_view(request)
     sheet = sheets.get_leadsheet(leadsheet_id)
-    admin = is_admin(request)
-    # A viewer gets Practice mode only, without Customize.
     config = {
-        "canEdit": admin,
-        "canCopy": admin,
+        "canEdit": True,
+        "canCopy": True,
         "storage": "server",
         "saveUrl": f"/sheets/{sheet['id']}",
         "deleteUrl": f"/sheets/{sheet['id']}/delete",
         "afterDeleteUrl": "/sheets",
-    }
-    if admin:
         # Its Arrangements go with it, so the delete question mentions them.
-        config["arrangementFiles"] = arrangements.file_count(sheet["id"])
+        "arrangementFiles": arrangements.file_count(sheet["id"]),
+    }
     # With its versions, for the list beside it.
     return page(
         request, "sheet.html", sheet=sheet, config=config, back=back,
@@ -147,9 +144,8 @@ def _draft_page(request: Request, back: dict) -> Response:
     # Versions whose original isn't in the archive (any more) turn into sheets
     # of their own. For a visitor, who can't see the archive, that's all
     # versions of its sheets.
-    found = {"archive": library.catalog(request), "readOnly": role(request) == "viewer"}
     return page(
-        request, "draft.html", config=config, library=found, back=back,
+        request, "draft.html", config=config, library=library.for_page(request), back=back,
         mine=library.mine(request, "sheets"),
     )
 
@@ -162,14 +158,3 @@ async def draft_page(request: Request):
 @router.get("/setlist/draft", response_class=HTMLResponse)
 async def setlist_draft_page(request: Request):
     return _draft_page(request, _setlist_back(request))
-
-
-@router.get("/drafts/{draft_id}", response_class=HTMLResponse)
-async def shared_draft_page(request: Request, draft_id: str):
-    # One of the admin's versions, for a viewer: Practice mode only. (The
-    # admin edits it at /draft#<id>.)
-    require_view(request)
-    sheet = user_store.get_doc(ADMIN, "sheets", draft_id)
-    sheet["title"] = sheet.get("title") or "Untitled"
-    config = {"canEdit": False, "canCopy": False, "storage": "server", "afterDeleteUrl": "/sheets"}
-    return page(request, "sheet.html", sheet=sheet, config=config, back=_SHEETS_BACK)

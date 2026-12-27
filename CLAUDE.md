@@ -40,8 +40,14 @@ Carl's repos (web-1, deploys, the repos that depend on this one) is in
   Archive ids match James Band's, so never rename an existing sheet's id.
 - **The archive is invisible to the public:** a visitor gets 404 (not 403)
   for any archive or arrangements URL, so nobody can tell what exists. Only
-  writes answer 403. All access is checked on the server (`can_view`,
-  `require_admin`), never only in the page.
+  writes to the archive and `/me` answer 403. All access is checked on the
+  server (`require_view`, `require_admin`), never only in the page.
+- **"Is the admin" and "has things on the server" are two questions**
+  (`web.is_admin` and `web.owner`; `role` and `on_server` in templates;
+  `store.hasArchive` and `store.onServer` in JS). Today both are only true
+  for the admin, but accounts are coming. The archive, Arrangements and share
+  links are found by an id alone and are the admin's: never touch them for
+  another owner, whose record may have the same id.
 - **Data goes into a page as `{{ value|tojson }}`**, which is safe inside
   `<script>`. Never `|safe`. Never put user text through `innerHTML`; build
   with `createElement`/`textContent`. (`innerHTML` only ever holds fixed
@@ -58,7 +64,7 @@ Carl's repos (web-1, deploys, the repos that depend on this one) is in
 
 | Area | Files | Rule file |
 | --- | --- | --- |
-| Routes, roles, archive pages, read API | `app.py`, `web.py`, `library.py`, `errors.py`, `routes/`, `sheets.py`, `own_sheets.py`, `data_store.py`, `templates/base.html`, `sheets.html`, `sheet.html`, `login.html` | `server.md` |
+| Routes, roles, archive pages, read API, www | `app.py`, `web.py`, `library.py`, `errors.py`, `limits.py`, `routes/`, `sheets.py`, `own_sheets.py`, `data_store.py`, `templates/base.html`, `sheets.html`, `sheet.html`, `login.html`, `www.html`, `from_www.html` | `server.md` |
 | The editor (drawing, editing, Practice mode, PDFs, bundle mode) | `static/leadsheet-editor.js`, `templates/_leadsheet_editor_body.html`, `sheet.html`, `draft.html`, `static/style.css` | `editor.md` |
 | The user's own sheets, setlists, songs and lyrics (browser or server) | `static/user-store.js`, `user_store.py`, `routes/me.py` | `user-store.md` |
 | Setlists, gig pages, live mode, share links, setlist PDF | `templates/setlists.html`, `setlist_view.html`, `setlist_edit.html`, `setlist_live.html`, `_setlist_pdf.html`, `_date_picker.html`, `static/setlists.js`, `setlist-view.js`, `setlist-edit.js`, `setlist-pdf.js`, `share-link.js`, `date-picker.js`, `live.js`, `routes/setlists.py`, `routes/gig.py`, `shares.py` | `setlists.md` |
@@ -70,8 +76,9 @@ Carl's repos (web-1, deploys, the repos that depend on this one) is in
 ## Hosting & data flow
 
 - Coolify app from this repo's `Dockerfile` (uvicorn on port 10000 with
-  proxy headers). Domains `leadsheets.dk` and `www.leadsheets.dk`. Push to
-  `main` deploys. README → "Going live" has the one-time setup.
+  proxy headers and no access log). Domains `leadsheets.dk` and
+  `www.leadsheets.dk`, which only leads to the first (`routes/www.py`). Push
+  to `main` deploys. README → "Going live" has the one-time setup.
 - Data: `/srv/leadsheets/data` on web-1, mounted at `/data` (`DATA_DIR`).
   Everything is flat JSON written atomically by `data_store.py` (temp file +
   rename):
@@ -81,15 +88,14 @@ Carl's repos (web-1, deploys, the repos that depend on this one) is in
   - `arrangements/<sheet_id>/index.json` + `<file_id>.<ext>` (under the
     song's id while it has no lead sheet).
   - `shares.json`: share-link tokens.
-- Env vars (all in Coolify): `ADMIN_PASSWORD`, `VIEWER_PASSWORD` (optional),
-  `SESSION_SECRET`, `API_TOKEN` (one per consumer; James Band holds one),
-  `DATA_DIR=/data`, `SECURE_COOKIES=1`. Password and token vars are
-  comma-separated lists.
+- Env vars (all in Coolify): `ADMIN_PASSWORD`, `SESSION_SECRET`, `API_TOKEN`
+  (one per consumer; James Band holds one), `DATA_DIR=/data`,
+  `SECURE_COOKIES=1`. Password and token vars are comma-separated lists.
 - Local development (port 10001, so it can run beside James Band on 10000):
   ```bash
   rsync -a web-1:/srv/leadsheets/data/ data/      # optional: real data
   python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
-  ADMIN_PASSWORD=a VIEWER_PASSWORD=v SESSION_SECRET=s API_TOKEN=t \
+  ADMIN_PASSWORD=a SESSION_SECRET=s API_TOKEN=t \
     .venv/bin/uvicorn app:app --reload --port 10001
   ```
 
@@ -98,13 +104,13 @@ Carl's repos (web-1, deploys, the repos that depend on this one) is in
 | Who | How | Sees | Writes |
 | --- | --- | --- | --- |
 | Visitor | nothing | the editor, their own repertoire, sheets, lyrics and setlists (in their browser) | only their browser |
-| Viewer | `VIEWER_PASSWORD` at `/login` | + the archive, the admin's versions (`/drafts/{id}`), repertoire, lyrics (`/lyrics/{id}`) and Arrangements, all read-only, Practice mode only | only their browser |
 | Admin | `ADMIN_PASSWORD` at `/login` | everything | the archive, versions, setlists, repertoire and lyrics on the server, Arrangements, share links |
 | Share link | `/gig/<token>` | one setlist with its notes, its charts, their Arrangements files and their lyrics (in live mode and as a PDF) | nothing |
 | Another site | `Authorization: Bearer <API_TOKEN>` | `/api/sheets`, `/api/sheets/{id}` | nothing |
 
 `/login` is linked from nowhere and sent with `noindex`. Sessions last 90
-days (Starlette signed cookie). Roles live in `request.session["role"]`.
+days (Starlette signed cookie). Roles live in `request.session["role"]`. Ten
+wrong passwords from an IP address close `/login` to it for 15 minutes.
 
 ## Shared UI
 
@@ -134,7 +140,8 @@ days (Starlette signed cookie). Roles live in `request.session["role"]`.
 1. Route in the matching file in `routes/` (a new file is added to the list
    in `app.py`), answered with `web.page()`, with its access check:
    `require_view` (404) for the archive's secrets, `require_admin` (403) for
-   writes. Template extending `base.html`.
+   writes to it, `require_owner` (403) for a user's own folder on the server.
+   Template extending `base.html`.
 2. A tab goes in `base.html`'s `main-nav`.
 3. Data in its own module through `data_store`, ids checked with `ID_RE` (or
    a stricter regex). It raises `errors.NotFound` / `errors.Refused`, which

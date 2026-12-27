@@ -13,8 +13,7 @@
  *
  * The lyrics are the user's own, from static/user-store.js: the id is in the
  * URL's #fragment, #new is a new one, and ?song=<id> names the repertoire
- * song it's for. A viewer gets the admin's instead, as window.LYRICS_DOC,
- * and can only read them.
+ * song it's for.
  *
  * A version of a lead sheet has lyrics of its own at #<the version's id>:
  * the original's, until something is changed. The first save then stores
@@ -34,10 +33,10 @@
   addEventListener('hashchange', () => location.reload());
   Library.reloadOnReturn();
 
-  const library = Library.readOnly ? { songs: [], lyrics: [], sheets: [], versions: [] } : await Library.load();
+  const library = await Library.load();
   const wantedId = decodeURIComponent(location.hash.slice(1));
-  let doc = window.LYRICS_DOC;
-  let stored = !!doc; // false until the first save
+  let doc = null;
+  let stored = false; // until the first save
   let song = null; // the repertoire song they're for
   const version = library.versions.find(v => v.id === wantedId) || null;
   const versionName = version ? String(version.version_name || '').trim() : '';
@@ -54,7 +53,7 @@
     }
     stored = !!found && found.id === version.id;
     doc = Object.assign({ title: version.title, artist: version.artist, key: Keys.keyName(version.key) }, whole, { id: version.id });
-  } else if (!doc && wantedId && wantedId !== 'new') {
+  } else if (wantedId && wantedId !== 'new') {
     doc = await store.get('lyrics', wantedId).catch(() => null);
     stored = !!doc;
     if (!doc) {
@@ -591,7 +590,6 @@
       } catch (err) { UI.toast("Couldn't connect the song.", true); }
     },
     status: setStatus,
-    readOnly: Library.readOnly,
     delay: SAVE_DELAY,
     retry: store.onServer ? RETRY_DELAY : 0,
   });
@@ -615,8 +613,7 @@
 
   // The YouTube and Spotify links of the lead sheet (a version's its own).
   async function showLinks() {
-    const links = Library.readOnly ? window.LYRICS_LINKS
-      : await Library.practiceLinks(version || (song && Library.docOf(library, 'sheet', song)));
+    const links = await Library.practiceLinks(version || (song && Library.docOf(library, 'sheet', song)));
     linksList.replaceChildren(...links.map(link => {
       const a = document.createElement('a');
       a.className = 'practice-link';
@@ -745,22 +742,17 @@
     } catch (err) { return false; }
   })();
 
-  // A viewer's page (Library.readOnly) is locked the same way at any
-  // width, but keeps the computer layout above the phone breakpoint.
   function applyViewerMode() {
     const on = viewerMQ.matches;
-    const locked = on || Library.readOnly;
     document.body.classList.toggle('lyrics-viewer', on);
-    titleEl.contentEditable = locked ? 'false' : 'plaintext-only';
-    artistEl.contentEditable = locked ? 'false' : 'plaintext-only';
-    body.contentEditable = locked ? 'false' : 'true';
-    keySelect.disabled = locked;
-    if (locked) {
+    titleEl.contentEditable = on ? 'false' : 'plaintext-only';
+    artistEl.contentEditable = on ? 'false' : 'plaintext-only';
+    body.contentEditable = on ? 'false' : 'true';
+    keySelect.disabled = on;
+    if (on) {
       if (selectionInBody() || document.activeElement === titleEl || document.activeElement === artistEl) {
         document.activeElement.blur();
       }
-    }
-    if (on) {
       document.getElementById('viewer-version').textContent = versionName;
       document.getElementById('viewer-title').textContent = fieldText(titleEl) || 'Untitled';
       document.getElementById('viewer-artist').textContent = fieldText(artistEl);
@@ -838,7 +830,7 @@
   versionEl.hidden = !versionName;
   syncKeyLabel();
   renderBlocks(doc.blocks || []);
-  deleteBtn.hidden = !stored || Library.readOnly;
+  deleteBtn.hidden = !stored;
   showLinks();
   updateTitle();
   applyViewerMode();

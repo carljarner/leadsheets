@@ -1,6 +1,12 @@
-"""The admin's own versions of sheets, setlists, songs and lyrics, as
-static/user-store.js reads and writes them (user_store.py), and the share
-links to their setlists. Everyone else keeps theirs in the browser."""
+"""The user's own versions of sheets, setlists, songs and lyrics, as
+static/user-store.js reads and writes them (user_store.py). Everyone without
+a folder on the server keeps theirs in the browser.
+
+Everything here is about the asking user's own folder and nothing else.
+Arrangements, share links and the archive are the admin's, and are found by
+an id alone. Another user's record may well have the same id, so they are only
+touched for the admin.
+"""
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import Response
@@ -11,47 +17,56 @@ import own_sheets
 import shares
 import user_store
 from user_store import ADMIN
-from web import fresh_json, read_json, require_admin
+from web import fresh_json, read_json, require_admin, require_owner
 
-router = APIRouter(prefix="/me", dependencies=[Depends(require_admin)])
+router = APIRouter(prefix="/me")
+_admin_only = [Depends(require_admin)]
 
 
 @router.get("/{kind}")
-async def docs_list(kind: str, whole: bool = False):
+async def docs_list(kind: str, whole: bool = False, user: str = Depends(require_owner)):
     # Without their long fields, unless ?whole=1 (user_store.summaries).
-    return fresh_json(user_store.list_docs(ADMIN, kind) if whole else user_store.summaries(ADMIN, kind))
+    return fresh_json(user_store.list_docs(user, kind) if whole else user_store.summaries(user, kind))
 
 
 @router.get("/{kind}/{doc_id}")
-async def doc_get(kind: str, doc_id: str):
-    return fresh_json(user_store.get_doc(ADMIN, kind, doc_id))
+async def doc_get(kind: str, doc_id: str, user: str = Depends(require_owner)):
+    return fresh_json(user_store.get_doc(user, kind, doc_id))
 
 
 @router.put("/{kind}/{doc_id}")
-async def doc_save(kind: str, doc_id: str, request: Request, keep_times: bool = False):
-    stored = user_store.save_doc(ADMIN, kind, doc_id, await read_json(request), keep_times)
-    # A song that got a lead sheet hands its own arrangements over to it.
-    # Only once the sheet is there: files under an id nobody ever saves would
-    # be lost.
-    sheet = stored.get("sheet") if kind == "repertoire" else None
-    if sheet and arrangements.has_any(doc_id) and library.sheet_of(sheet):
-        arrangements.move(doc_id, sheet["id"])
+async def doc_save(
+    kind: str, doc_id: str, request: Request, keep_times: bool = False, user: str = Depends(require_owner)
+):
+    stored = user_store.save_doc(user, kind, doc_id, await read_json(request), keep_times)
+    if user == ADMIN and kind == "repertoire":
+        _move_arrangements(stored)
     return stored
 
 
+def _move_arrangements(song: dict) -> None:
+    """A song that got a lead sheet hands its own arrangements over to it.
+    Only once the sheet is there: files under an id nobody ever saves would
+    be lost."""
+    sheet = song.get("sheet")
+    if sheet and arrangements.has_any(song["id"]) and library.sheet_of(sheet):
+        arrangements.move(song["id"], sheet["id"])
+
+
 @router.delete("/{kind}/{doc_id}")
-async def doc_delete(kind: str, doc_id: str):
-    user_store.delete_doc(ADMIN, kind, doc_id)
-    if kind in ("sheets", "repertoire"):
-        arrangements.delete_sheet(doc_id)
+async def doc_delete(kind: str, doc_id: str, user: str = Depends(require_owner)):
+    user_store.delete_doc(user, kind, doc_id)
     if kind == "sheets":
-        own_sheets.delete_lyrics(ADMIN, doc_id)
-    if kind == "setlists":
-        shares.revoke(doc_id)
+        own_sheets.delete_lyrics(user, doc_id)
+    if user == ADMIN:
+        if kind in ("sheets", "repertoire"):
+            arrangements.delete_sheet(doc_id)
+        if kind == "setlists":
+            shares.revoke(doc_id)
     return Response(status_code=204)
 
 
-@router.post("/sheets/{doc_id}/replace-original")
+@router.post("/sheets/{doc_id}/replace-original", dependencies=_admin_only)
 async def version_replace_original(doc_id: str):
     return {"id": own_sheets.replace_original(ADMIN, doc_id)}
 
@@ -63,20 +78,20 @@ def _share_link(token: str | None) -> dict:
     return {"path": f"/gig/{token}" if token else None}
 
 
-@router.get("/setlists/{setlist_id}/share")
+@router.get("/setlists/{setlist_id}/share", dependencies=_admin_only)
 async def share_get(setlist_id: str):
     user_store.get_doc(ADMIN, "setlists", setlist_id)
     return fresh_json(_share_link(shares.token_for(setlist_id)))
 
 
-@router.post("/setlists/{setlist_id}/share")
+@router.post("/setlists/{setlist_id}/share", dependencies=_admin_only)
 async def share_create(setlist_id: str):
     # A new link, replacing the old one (which stops working).
     user_store.get_doc(ADMIN, "setlists", setlist_id)
     return _share_link(shares.create(setlist_id))
 
 
-@router.delete("/setlists/{setlist_id}/share")
+@router.delete("/setlists/{setlist_id}/share", dependencies=_admin_only)
 async def share_delete(setlist_id: str):
     shares.revoke(setlist_id)
     return Response(status_code=204)

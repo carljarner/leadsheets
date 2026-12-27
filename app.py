@@ -11,7 +11,7 @@ from starlette.exceptions import HTTPException
 from starlette.middleware.sessions import SessionMiddleware
 
 from errors import NotFound, Refused
-from routes import api, arrangements, auth, gig, lyrics, me, repertoire, setlists, sheets
+from routes import api, arrangements, auth, gig, lyrics, me, repertoire, setlists, sheets, www
 from web import is_current, page
 
 
@@ -35,7 +35,7 @@ class VersionedStaticFiles(StaticFiles):
 
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 app.mount("/static", VersionedStaticFiles(directory="static"), name="static")
-for part in (auth, sheets, repertoire, lyrics, setlists, arrangements, me, gig, api):
+for part in (auth, sheets, repertoire, lyrics, setlists, arrangements, me, gig, api, www):
     app.include_router(part.router)
 
 
@@ -63,8 +63,15 @@ async def refused(request: Request, exc: Refused):
 
 @app.middleware("http")
 async def add_headers(request: Request, call_next):
-    response = await call_next(request)
+    response = www.answer(request) or await call_next(request)
     path = request.url.path
+    # A file is what the server says it is, and other sites can't show these
+    # pages in a frame, where a click could be tricked out of someone.
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers.setdefault("Content-Security-Policy", "frame-ancestors 'self'")
+    if request.url.scheme == "https":
+        # The browser never asks for the site without https again.
+        response.headers["Strict-Transport-Security"] = "max-age=31536000"
     # The site is public; only the login page and share links stay out of
     # search. A share link's token is its password, so it isn't passed on in
     # the Referer of links followed from it either.

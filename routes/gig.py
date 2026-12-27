@@ -123,7 +123,7 @@ def _name(gig: dict) -> str:
 
 @router.get("/sheets/{sheet_id}", response_class=HTMLResponse)
 async def sheet_page(request: Request, token: str, sheet_id: str):
-    # A chart from the gig: Practice mode only, as for a viewer.
+    # A chart from the gig: Practice mode only, without Customize.
     gig = _gig(token)
     sheet = gig["archive"].get(sheet_id) or gig["local"].get(sheet_id)
     if not sheet:

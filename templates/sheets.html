@@ -3,20 +3,16 @@
 {% block container_class %}container--full container--cards{% endblock %}
 {% block content %}
 {# The repertoire's lead sheets, drawn by static/library.js. New songs are
-   added under Repertoire, so there's no + here. A viewer sees
-   the admin's (read-only), then their own sheets. #}
-{% set admin = role == 'admin' %}
-{% set viewer = role == 'viewer' %}
+   added under Repertoire, so there's no + here. #}
 <div class="setlists-toolbar leadsheets-toolbar">
   <h1>Lead Sheets</h1>
   <input type="search" id="library-search" class="leadsheets-search" placeholder="Search title or artist" aria-label="Search lead sheets" autocomplete="off" />
 </div>
 
 <div id="library" class="library library--sheets"></div>
-{% if viewer %}<div id="own-sheets" class="library"></div>{% endif %}
 <p id="library-search-empty" class="muted" hidden>Nothing matches your search.</p>
 
-{% if not admin %}{% include "_backup.html" %}{% endif %}
+{% if not on_server %}{% include "_backup.html" %}{% endif %}
 {% endblock %}
 
 {% block scripts %}
@@ -30,20 +26,6 @@
     Library.reloadOnReturn();
     const filter = Library.wireSearch(document.getElementById('library-search'), document.getElementById('library-search-empty'));
     Library.renderSections(document.getElementById('library'), await Library.load(), 'sheet');
-
-    {% if viewer %}
-    // A viewer's own sheets, in their browser. Versions live under their song.
-    const store = window.leadsheetStore;
-    await store.forgetLostOriginals(window.LIBRARY.archive.map(s => s.id));
-    const mine = (await store.list('sheets')).filter(s => !s.based_on);
-    if (mine.length) {
-      const el = Library.section('Your own', mine.length);
-      const ul = Object.assign(document.createElement('ul'), { className: 'setlist-cards' });
-      ul.append(...mine.map(s => Library.card(s.title, s.artist, `/draft?mode=edit#${encodeURIComponent(s.id)}`)));
-      el.appendChild(ul);
-      document.getElementById('own-sheets').appendChild(el);
-    }
-    {% endif %}
     filter();
   })();
 </script>
