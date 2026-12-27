@@ -178,6 +178,10 @@ account.
 5. **The password manager** has `DATA_KEY`, the `RESTIC_PASSWORD` of the accounts'
    backup, and Scaleway's secret key. **Without `DATA_KEY` every member's songs
    are lost for good**, also in the backups.
+6. **Data processing agreements** (GDPR, article 28): Hetzner's is accepted in its
+   customer account, at `https://accounts.hetzner.com/account/dpa`, once for
+   everything on web-1. Backblaze's and Scaleway's are part of the terms one
+   accepts with the account.
 
 **Who can sign up** is `SIGNUPS`. On the site it's `open`. `off` stops new accounts
 (if someone misuses it, say), and those there are go on working. `invite` with an
