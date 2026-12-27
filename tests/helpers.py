@@ -1,6 +1,7 @@
 """What the Python tests share: counting, the app on a port of its own, a
 stand-in for Scaleway, and a small browser that keeps cookies."""
 
+import atexit
 import json
 import os
 import re
@@ -105,6 +106,7 @@ class App:
              "--proxy-headers", "--forwarded-allow-ips", "*"],
             cwd=REPO, env=env, stdout=self.log.open("w"), stderr=subprocess.STDOUT,
         )
+        atexit.register(self.process.terminate)  # also when a test stops halfway
         for _ in range(100):
             try:
                 HTTPConnection("127.0.0.1", self.port, timeout=1).connect()
