@@ -8,7 +8,7 @@ from fastapi.responses import HTMLResponse, Response
 
 import library
 import shares
-from web import is_admin, page
+from web import owner, page
 
 router = APIRouter()
 
@@ -16,11 +16,12 @@ router = APIRouter()
 @router.get("/setlist", response_class=HTMLResponse)
 async def setlists_page(request: Request):
     # The setlists as gig cards, upcoming and past.
+    user = owner(request)
     return page(
         request,
         "setlists.html",
         mine=library.mine(request, "setlists"),
-        shared_ids=shares.shared_ids() if is_admin(request) else [],
+        shared_ids=shares.shared_ids(user) if user else [],
     )
 
 

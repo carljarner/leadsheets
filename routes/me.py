@@ -3,9 +3,9 @@ static/user-store.js reads and writes them (user_store.py). Everyone without
 a folder on the server keeps theirs in the browser.
 
 Everything here is about the asking user's own folder and nothing else.
-Arrangements, share links and the archive are the admin's, and are found by
-an id alone. Another user's record may well have the same id, so they are only
-touched for the admin.
+Arrangements and the archive are the admin's, and are found by an id alone.
+Another user's record may well have the same id, so they are only touched for
+the admin.
 """
 
 from fastapi import APIRouter, Depends, Request
@@ -58,11 +58,10 @@ async def doc_delete(kind: str, doc_id: str, user: str = Depends(require_owner))
     user_store.delete_doc(user, kind, doc_id)
     if kind == "sheets":
         own_sheets.delete_lyrics(user, doc_id)
-    if user == ADMIN:
-        if kind in ("sheets", "repertoire"):
-            arrangements.delete_sheet(doc_id)
-        if kind == "setlists":
-            shares.revoke(doc_id)
+    if kind == "setlists":
+        shares.revoke(user, doc_id)
+    if user == ADMIN and kind in ("sheets", "repertoire"):
+        arrangements.delete_sheet(doc_id)
     return Response(status_code=204)
 
 
@@ -78,20 +77,20 @@ def _share_link(token: str | None) -> dict:
     return {"path": f"/gig/{token}" if token else None}
 
 
-@router.get("/setlists/{setlist_id}/share", dependencies=_admin_only)
-async def share_get(setlist_id: str):
-    user_store.get_doc(ADMIN, "setlists", setlist_id)
-    return fresh_json(_share_link(shares.token_for(setlist_id)))
+@router.get("/setlists/{setlist_id}/share")
+async def share_get(setlist_id: str, user: str = Depends(require_owner)):
+    user_store.get_doc(user, "setlists", setlist_id)
+    return fresh_json(_share_link(shares.token_for(user, setlist_id)))
 
 
-@router.post("/setlists/{setlist_id}/share", dependencies=_admin_only)
-async def share_create(setlist_id: str):
+@router.post("/setlists/{setlist_id}/share")
+async def share_create(setlist_id: str, user: str = Depends(require_owner)):
     # A new link, replacing the old one (which stops working).
-    user_store.get_doc(ADMIN, "setlists", setlist_id)
-    return _share_link(shares.create(setlist_id))
+    user_store.get_doc(user, "setlists", setlist_id)
+    return _share_link(shares.create(user, setlist_id))
 
 
-@router.delete("/setlists/{setlist_id}/share", dependencies=_admin_only)
-async def share_delete(setlist_id: str):
-    shares.revoke(setlist_id)
+@router.delete("/setlists/{setlist_id}/share")
+async def share_delete(setlist_id: str, user: str = Depends(require_owner)):
+    shares.revoke(user, setlist_id)
     return Response(status_code=204)

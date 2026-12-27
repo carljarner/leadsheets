@@ -70,9 +70,12 @@ paths:
   network. A chart is drawn off screen by the editor
   (`window.renderLeadSheetMarkup`) and its SVG copied onto the stage. Its
   small-screen breakpoint is in both `live.js` and `library.css`.
-- **Share links** (admin only, `shares.py`): `DATA_DIR/shares.json` maps a
-  token (`secrets.token_urlsafe(16)`, `TOKEN_RE`) to a setlist id; one token
-  per setlist, a new one replaces the old. `/gig/<token>` renders
+- **Share links** (`shares.py`), the admin's and since 27 December 2026 the
+  members': a token (`secrets.token_urlsafe(16)`, `TOKEN_RE`) opens one owner's
+  setlist, so always pass the owner along with the id. One token per setlist, a
+  new one replaces the old. The admin's are in `DATA_DIR/shares.json`, a
+  member's in the accounts' database (`accounts.md`). Visitors have none:
+  their setlists aren't on the server. `/gig/<token>` renders
   `setlist_view.html` with `shared` and no tabs; `routes/gig.py` decides
   what it may serve: the setlist (its notes too), its sheets and the
   Arrangements of their `owners` (a version's original included), behind the
@@ -81,5 +84,14 @@ paths:
   `/gig/<token>/lyrics`, made on the server (`lyrics_pdf.build`);
   `lyrics.as_played` gives them the same key as `live.js` does. A version in
   the setlist plays its own lyrics (`lyrics.md`). **Anything outside that is a
-  404**, as is an unknown token. The middleware sends `noindex` and
+  404**, as is an unknown token.
+- **A member's share link is written by someone we don't know, and opened by
+  others, maybe the admin while logged in.** Their setlist can have any id in it,
+  so `gig._sheet` looks only among their own sheets, never in the archive, and
+  they have no Arrangements (Carl's decision; `folders` is None and the page has
+  no switch). Their sheets are stored as they came, so `sheets.as_shared`
+  passes on only the fields the page draws, and only http(s) links (the editor
+  itself takes `javascript://`). A new field on a sheet that others should see goes
+  there too. `lyrics.check_pdf_size` caps the PDF. Whose the setlist is never
+  goes in the page. `tests/test_site.py` ("Members' share links") checks all of it. The middleware sends `noindex` and
   `Referrer-Policy: no-referrer` for `/gig/`, and `robots.txt` disallows it.

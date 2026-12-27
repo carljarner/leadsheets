@@ -14,6 +14,7 @@ os.environ |= {"DATA_DIR": str(TMP / "data"), "DATA_KEY": KEY, "SIGNUPS": "open"
 sys.path.insert(0, str(REPO))
 import accounts
 import data_store
+import shares
 import user_store
 import vault
 from errors import NotFound, Refused
@@ -179,6 +180,20 @@ ok(user_store.get_doc(anna, "setlists", "s2")["name"] == "changed", "at which th
 user_store.MAX_BYTES = user_store.space_used(anna) + 100
 ok(refuses(lambda: user_store.save_doc(anna, "setlists", "s2", {"name": "x" * 500}), Refused, saying="full"), "and a most space")
 
+# ── Share links ──
+TOKEN = shares.create(bo, "gig")
+ok(shares.resolve(TOKEN) == (bo, "gig") and shares.token_for(bo, "gig") == TOKEN and shares.shared_ids(bo) == ["gig"], "a setlist's link can be found and shown again")
+annas = shares.create(anna, "gig")
+ok(shares.token_for(anna, "gig") == annas != TOKEN and shares.token_for(user_store.ADMIN, "gig") is None, "the same id is another setlist for someone else")
+shares.revoke(anna, "gig")
+ok(refuses(lambda: shares.resolve(annas), NotFound) and shares.resolve(TOKEN) == (bo, "gig"), "and turning one off leaves the other")
+annas = shares.create(anna, "gig")
+ok(not on_disk(data_store.DATA_DIR, TOKEN, annas), "no link can be read on the disk")
+with accounts._change() as db:
+    db.execute("UPDATE shares SET token = (SELECT token FROM shares WHERE account_id = ?) WHERE account_id = ?", (anna, bo))
+ok(refuses(lambda: shares.token_for(bo, "gig"), vault.Damaged), "a link put in someone else's place isn't shown to them")
+TOKEN = shares.create(bo, "gig")
+
 # ── Deleting ──
 backup = TMP / "backup"
 shutil.copytree(accounts.FOLDER, backup)
@@ -189,6 +204,8 @@ accounts.ask("login", "z", "anna@example.com")
 ok(refuses(lambda: accounts.delete_with_code(bo, code), Refused) and accounts.exists(bo), "someone else can't use the code to delete")
 accounts.delete_with_code(anna, code)
 ok(not accounts.exists(anna) and who(session) is None and not accounts.folder(anna).exists(), "the account, its logins and its folder are gone")
+ok(refuses(lambda: shares.resolve(annas), NotFound) and shares.resolve(TOKEN) == (bo, "gig"), "its share links open nothing any more, and nobody else's are gone")
+ok(refuses(lambda: shares.create(anna, "gig"), NotFound), "and it can't make another")
 found = on_disk(accounts.FOLDER, "anna@example.com", "Anna", anna)
 ok(not found, f"and nothing of it is left in the database {found}")
 ok(accounts.exists(bo) and user_store.get_doc(bo, "sheets", "one"), "the others are still there")

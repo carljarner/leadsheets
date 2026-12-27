@@ -25,6 +25,9 @@ MAX_TEXT = 2000
 # Anyone can ask for a PDF (/lyrics/pdf), so what it draws has a limit of
 # its own: about ten times a long song.
 MAX_PDF_TEXT = 30_000
+# So has a shared setlist's (/gig/<token>/lyrics), which any member can make:
+# about 800 ordinary songs, a couple of seconds' work.
+MAX_SETLIST_PDF = 2_000_000
 
 
 def _clean_blocks(blocks) -> list[dict]:
@@ -89,6 +92,18 @@ def as_played(doc: dict, sheet_key, row_key) -> dict:
     if not key:
         return doc
     return dict(doc, key=key, semitones=keys.semitones_between(doc.get("key"), key))
+
+
+def check_pdf_size(songs: list[dict], missing: list[str]) -> None:
+    """Raises Refused when a setlist's PDF would keep the server busy. Empty
+    lines and songs take time to draw too, so they count as some text."""
+    size = 200 * (len(songs) + len(missing))
+    for song in songs:
+        size += sum(20 + sum(len(run["text"]) for run in block["runs"]) for block in song["blocks"])
+        if size > MAX_SETLIST_PDF:
+            break  # counting them all could take as long
+    if size > MAX_SETLIST_PDF:
+        raise Refused("The setlist is too long for a PDF.")
 
 
 def clean_for_pdf(doc: dict) -> dict:

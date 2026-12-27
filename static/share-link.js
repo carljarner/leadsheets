@@ -1,9 +1,9 @@
-/* The admin's Share link button on a setlist's page: the setlist's link for
- * the band (/me/setlists/<id>/share), made the first time. Turn off asks
- * first: the band's link stops working, and Create link then makes a new one.
+/* The Share link button on a setlist's page, for everyone whose setlists are
+ * on the server: the link others open it with (leadsheetStore.shareLink), made
+ * the first time. Turn off asks first: the link they have stops working, and
+ * Create link then makes a new one.
  */
 window.wireShareLink = function (button, setlistId) {
-  const url = `/me/setlists/${encodeURIComponent(setlistId)}/share`;
   const modal = document.getElementById('share-modal');
   const input = document.getElementById('share-url');
   const status = document.getElementById('share-status');
@@ -26,16 +26,11 @@ window.wireShareLink = function (button, setlistId) {
     createBtn.hidden = !!link;
     input.value = link || '';
   }
-  async function call(method) {
-    const resp = await fetch(url, { method });
-    if (!resp.ok) throw new Error((await resp.text()) || `Server error ${resp.status}`);
-    const path = method === 'DELETE' ? null : (await resp.json()).path;
-    return path && location.origin + path;
-  }
+  const call = method => window.leadsheetStore.shareLink(setlistId, method);
   async function copy() {
     try {
       await navigator.clipboard.writeText(link);
-      show('Copied. Send it to the band.');
+      show('Copied. Send it to those you play with.');
       input.select();
     } catch (err) {
       input.select();

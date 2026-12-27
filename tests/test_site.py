@@ -38,11 +38,11 @@ ok(visitor.post("/login", email="a@example.com").status == 404, "nor anything to
 ok("/login" not in visitor.get("/sheets").text, "and no Log in on the pages")
 admin = Browser(app).admin()
 ok(admin.whose() == "admin" and "Admins gig" in admin.get("/setlist").text, "the admin has their things")
-folder = admin.ask("POST", "/arrangements/autumn-leaves/folders", body={"name": "Band"})
-if folder.status >= 400:
-    folder = admin.post("/arrangements/autumn-leaves/folders", name="Band")
+folder = admin.ask("POST", "/arrangements/autumn-leaves/folders", body={"name": "Band"}).json()
+part = admin.ask("POST", f"/arrangements/autumn-leaves/folders/{folder['id']}/files?name=part.pdf", body="%PDF-1.4 part").json()
+PART = f"/arrangements/autumn-leaves/files/{part['id']}"
 share = admin.ask("POST", "/me/setlists/setlist-a/share").json()["path"]
-ok(visitor.get(share).status == 200, "the share link works")
+ok(visitor.get(share).status == 200 and visitor.get(share + PART).text == "%PDF-1.4 part", "the share link works, with the song's arrangements")
 app.stop()
 admins = {path: path.read_bytes() for path in data.rglob("*") if path.is_file()}
 
@@ -114,16 +114,91 @@ for path in ("/sheets/autumn-leaves", "/sheets/autumn-leaves/json", "/sheets/new
     ok(anna.get(path).status == 404, f"a member finds no {path}")
 for method, path in (("POST", "/sheets"), ("POST", "/sheets/autumn-leaves"), ("POST", "/sheets/autumn-leaves/delete"),
                      ("POST", "/me/sheets/version-a/replace-original"), ("GET", "/me/setlists/setlist-a/share"),
-                     ("POST", "/me/setlists/setlist-a/share"), ("DELETE", "/me/setlists/setlist-a/share"),
+                     ("POST", "/me/setlists/setlist-a/share"),
                      ("POST", "/arrangements/autumn-leaves/folders")):
     ok(anna.ask(method, path, body={"title": "x", "name": "x", "elements": []}).status in (403, 404), f"a member can't {method} {path}")
 ok(anna.get("/api/sheets").status == 401, "a login isn't an API token")
 for kind, ids in IDS.items():
     for doc_id in ids:
-        ok(anna.put(f"/me/{kind}/{doc_id}", docs[kind]).status == 200 and anna.delete(f"/me/{kind}/{doc_id}").status == 204, f"a member may use the id {doc_id}")
+        ok(anna.put(f"/me/{kind}/{doc_id}", docs[kind]).status == 200, f"a member may use the id {doc_id}")
+        if kind == "setlists":
+            ok(anna.ask("POST", f"/me/setlists/{doc_id}/share").json()["path"] != share and anna.delete(f"/me/setlists/{doc_id}/share").status == 204, "also to share it, and to stop")
+        ok(anna.delete(f"/me/{kind}/{doc_id}").status == 204, "and delete it again")
 now = {path: path.read_bytes() for path in admins}
 ok(now == admins and Browser(app).get(share).status == 200, "and everything of the admin's is as it was, the share link too")
 ok(anna.get(share).status == 200 and SECRET not in anna.get(share).text, "a member can open a share link like anyone")
+
+# ── Members' share links ──
+def gig_of(answer):
+    """What a share link's page gets (window.SHARED_GIG)."""
+    found = re.search(r"window\.SHARED_GIG = (\{.*\});?", answer.text)
+    return json.loads(found[1]) if found else None
+
+
+# The setlist names its own songs, and everything of the admin's it can think of.
+LINE = [{"type": "line", "runs": [{"text": "Delt linje", "hl": None}]}]
+anna.put("/me/sheets/shared-one", {"title": "Shared song", "artist": "A", "key": "C", "elements": [{"type": "text", "text": "Delt akkord"}, "odd"],
+                                   "youtube_url": "javascript://x%0aalert(1)", "spotify_url": " JavaScript:alert(1)", "lyrics_url": "example.com/words", "private": "Intern"})
+anna.put("/me/sheets/version-a", {"title": "Shared song", "version_name": "Short", "elements": [], "based_on": {"id": "autumn-leaves", "title": "x", "source": "archive"}})
+anna.put("/me/lyrics/shared-one", {"title": "Shared song", "artist": "A", "key": "C", "blocks": LINE})
+anna.put("/me/setlists/shared-gig", {"name": "Byfest", "date": "2030-05-01", "notes": "Kom til tiden", "private": "Intern", "rows": [
+    {"type": "song", "id": "shared-one", "key": "D", "source": "local"}, {"type": "break"},
+    {"type": "song", "id": "version-a", "key": "", "source": "local"},
+    {"type": "song", "id": "autumn-leaves", "key": "G"}, {"type": "song", "id": "autumn-leaves", "key": "G", "source": "local"},
+    {"type": "song", "id": "../../users/admin/sheets/version-a", "source": "local"}, {"type": "song", "id": ["x"]}, "odd", None]})
+ok(anna.get("/me/setlists/shared-gig/share").json() == {"path": None}, "a member's setlist has no link until they make one")
+ok(bo.ask("POST", "/me/setlists/shared-gig/share").status == 404 and bo.get("/me/setlists/shared-gig/share").status == 404, "which only they can")
+ok(Browser(app).ask("POST", "/me/setlists/shared-gig/share").status == 403, "a visitor can't share")
+ok(anna.ask("POST", "/me/setlists/shared-gig/share", headers={"X-Leadsheets-User": bo.user}).status == 409, "nor can a page that was someone else's")
+link = anna.ask("POST", "/me/setlists/shared-gig/share").json()["path"]
+ok(anna.get("/me/setlists/shared-gig/share").json()["path"] == link and '["shared-gig"]' in anna.get("/setlist").text
+   and '"shared-gig"' not in bo.get("/setlist").text, "then their pages show it")
+for someone, name in ((Browser(app), "a visitor"), (bo, "another member"), (Browser(app).admin(), "the admin")):
+    page = someone.get(link)
+    gig = gig_of(page)
+    ok(page.status == 200 and gig["setlist"] == {"name": "Byfest", "date": "2030-05-01", "notes": "Kom til tiden", "rows": [
+        {"type": "song", "id": "shared-one", "key": "D", "source": "local"}, {"type": "break"}, {"type": "song", "id": "version-a", "key": "", "source": "local"}]},
+       f"{name} sees the setlist, and only the songs in it that are the member's")
+    ok(gig["archive"] == {} and "Autumn" not in page.text and "Admins" not in page.text and gig["local"]["version-a"]["version_name"] == "Short", f"nothing of the admin's ({name})")
+    ok("rrangements" not in page.text and 'id="gig-edit"' not in page.text and 'id="gig-link"' not in page.text, f"no arrangements, and nothing to change it with ({name})")
+    ok(not re.search(f"{anna.user}|Anna|anna@|Intern|{SECRET}", page.text, re.I), f"nor whose it is, or anything else they have ({name})")
+sheet = gig["local"]["shared-one"]
+ok(sheet["elements"] == [{"type": "text", "text": "Delt akkord"}] and sheet["lyrics_url"] == "https://example.com/words" and "youtube_url" not in sheet
+   and sheet["spotify_url"] == "https://JavaScript:alert(1)",
+   "a link that would run a script isn't passed on")
+visitor = Browser(app)
+page = visitor.get(link + "/sheets/shared-one?key=D")
+ok(page.status == 200 and "Delt akkord" in page.text and '"javascript:' not in page.text.lower() and '"canEdit":false' in page.text, "a song's sheet opens")
+live = gig_of(visitor.get(link + "/live"))
+ok(live["lyrics"]["local:shared-one"]["blocks"] == LINE and list(live["lyrics"]) == ["local:shared-one", "local:version-a"], "live mode has the lyrics")
+pdf = visitor.get(link + "/lyrics")
+ok(pdf.status == 200 and pdf.text.startswith("%PDF") and "Byfest, lyrics.pdf" in pdf.headers["Content-Disposition"], "and they're there as a PDF")
+for path in ("/sheets/autumn-leaves", "/sheets/annas-own", PART, PART.replace("autumn-leaves", "version-a")):
+    ok(visitor.get(link + path).status == 404, f"what isn't in the setlist, or is the admin's, isn't found {path}")
+page = visitor.get(link)
+ok("noindex" in page.headers["X-Robots-Tag"] and page.headers["Referrer-Policy"] == "no-referrer", "it stays out of search")
+
+ok("Arrangements" in visitor.get(share).text and visitor.get(share + PART).status == 200, "the admin's share link still has its arrangements")
+
+new = anna.ask("POST", "/me/setlists/shared-gig/share").json()["path"]
+ok(new != link and visitor.get(link).status == 404 and visitor.get(new).status == 200, "a new link replaces the old")
+ok(anna.delete("/me/setlists/shared-gig/share").status == 204 and visitor.get(new).status == 404 and visitor.get(new + "/live").status == 404 and visitor.get(new + "/lyrics").status == 404, "turned off, it opens nothing")
+link = anna.ask("POST", "/me/setlists/shared-gig/share").json()["path"]
+doc = anna.get("/me/setlists/shared-gig").json()
+anna.delete("/me/setlists/shared-gig")
+ok(visitor.get(link).status == 404, "nor does it when the setlist is deleted")
+anna.put("/me/setlists/shared-gig", doc)
+ok(visitor.get(link).status == 404 and anna.get("/me/setlists/shared-gig/share").json() == {"path": None}, "also if it comes back from a backup")
+
+# Whatever is in a setlist, its page answers.
+for rows in (5, "x", {"a": 1}, None):
+    anna.put("/me/setlists/odd", {"name": {"a": 1}, "date": 5, "rows": rows})
+    odd = anna.ask("POST", "/me/setlists/odd/share").json()["path"]
+    ok(visitor.get(odd).status == 200 and visitor.get(odd + "/live").status == 200 and visitor.get(odd + "/lyrics").status == 404, f"also with {rows!r} for songs")
+anna.put("/me/setlists/odd", {"name": "Long", "rows": [{"type": "song", "id": "shared-one", "source": "local"}] * 15_000})
+ok(visitor.get(anna.ask("POST", "/me/setlists/odd/share").json()["path"] + "/lyrics").status == 400, "a PDF that would keep the server busy is refused")
+last_link = anna.ask("POST", "/me/setlists/shared-gig/share").json()["path"]
+ok({path: path.read_bytes() for path in admins} == admins, "and none of it touched the admin's things")
 
 # ── Two people on one computer ──
 ok(anna.put("/me/sheets/x", docs["sheets"], headers={"X-Leadsheets-User": bo.user}).status == 409, "a page that was someone else's can't save")
@@ -201,8 +276,9 @@ ok(anna.whose() is None and second.whose() is None and second.get("/me/sheets/an
 anna.log_in(mails, "anna@new.example.com")
 
 folder = data / "accounts" / anna.user
-found = on_disk(data, SECRET, "Skjult akkord", "Skjult kunstner", "Skjult linje", "Skjult note", *anna.cookies.values(), mails.code("anna@new.example.com"))
-ok(not found, f"nothing a member saved, and no login, can be read on the disk {found}")
+found = on_disk(data, SECRET, "Skjult akkord", "Skjult kunstner", "Skjult linje", "Skjult note", *anna.cookies.values(), mails.code("anna@new.example.com"), last_link.split("/")[-1])
+ok(not found, f"nothing a member saved, no login and no share link can be read on the disk {found}")
+ok(visitor.get(last_link).status == 200, "(the share link works until then)")
 
 anna.post("/account/delete")
 ok(anna.get("/account/delete").status == 200 and folder.exists(), "deleting asks for a code first")
@@ -210,6 +286,7 @@ code = mails.code("anna@new.example.com")
 ok(bo.post("/account/delete/code", code=code).to == "/account" and folder.exists() and bo.whose() == bo.user, "nobody else can use it")
 answer = anna.post("/account/delete/code", code=code)
 ok(answer.status == 200 and "is deleted" in answer.text and not folder.exists() and anna.whose() is None, "then it's gone")
+ok(visitor.get(last_link).status == 404, "and so is what they shared")
 ok(not on_disk(data / "accounts", "anna@new.example.com", "Anna_2") and "has been deleted" in mails.last("anna@new.example.com")["text"], "from the database too, and a mail says so")
 ok(bo.whose() == bo.user, "and nobody else is")
 ok({path: path.read_bytes() for path in admins} == admins, "the admin's things are still as they were")

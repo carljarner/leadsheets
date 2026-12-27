@@ -1303,7 +1303,7 @@ table.repertoire input[readonly] { cursor: default; }
 .gig-details-box .date-picker__trigger:disabled { cursor: default; }
 .gig-details-box :read-only:focus { border-color: rgba(255,255,255,0.15); }
 
-/* Share link (Lyrics for the band), Live mode and Lead sheets: one size,
+/* Share link (Lyrics when opened from one), Live mode and Lead sheets: one size,
    splitting the row between them. */
 .gig-actions-row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0.6rem; }
 .gig-actions-row .button-link {

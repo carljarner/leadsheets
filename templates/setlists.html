@@ -33,7 +33,7 @@
 <script>
   (async function () {
     const { titleOf, songCount, dateLabel } = window.Setlists;
-    // The admin's setlists with a share link (/gig/<token>) say so.
+    // Setlists with a share link (/gig/<token>) say so.
     const shared = new Set({{ shared_ids|tojson }});
     const setlists = await window.leadsheetStore.all('setlists');
     const name = setlist => titleOf({ setlist, stored: true });

@@ -41,8 +41,7 @@ paths:
 - **Owner**: `web.owner(request)` says whose own things the request is about
   (`user_store.py`): `ADMIN`, a member's account id (`web.member`, see
   `accounts.md`), or None for a visitor. `/me` asks for that (`require_owner`), and touches
-  arrangements and share links only when the owner is the admin (see
-  `user-store.md`).
+  arrangements only when the owner is the admin (see `user-store.md`).
 - **Limits** (`limits.py`): `Limit(most, seconds)` counts attempts per name,
   in memory only. The login has one of 10 wrong passwords in 15 minutes per
   `web.address(request)` (an IPv6 address counts as its /64). While it's

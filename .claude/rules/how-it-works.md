@@ -9,7 +9,7 @@ paths:
 
 - **Not for the admin** (Carl's decision): only visitors and members have the
   tab, since the two have the same tabs otherwise. The page says nothing of
-  Arrangements, share links or the archive. The address itself works for anyone.
+  Arrangements or the archive, and of share links only where there are accounts. The address itself works for anyone.
 - **Lead Sheets is last**, since it has the keyboard shortcuts under it.
 - **The text is written by hand, so change it along with what it describes.**
   The shortcuts are the ones to forget. In `leadsheet-editor.js` they're in

@@ -48,9 +48,10 @@ that depend on this one) is in `../CLAUDE.md`.
 - **"Is the admin" and "has things on the server" are two questions**
   (`web.is_admin` and `web.owner`; `role` and `on_server` in templates;
   `store.hasArchive` and `store.onServer` in JS). A member has only the
-  second. The archive, Arrangements and share
-  links are found by an id alone and are the admin's: never touch them for
-  another owner, whose record may have the same id.
+  second. The archive and Arrangements
+  are found by an id alone and are the admin's: never touch them for another
+  owner, whose record may have the same id. Members' share links show their
+  setlists to others, so `routes/gig.py` looks in the sharer's own folder only.
 - **Data goes into a page as `{{ value|tojson }}`**, which is safe inside
   `<script>`. Never `|safe`. Never put user text through `innerHTML`; build
   with `createElement`/`textContent`. (`innerHTML` only ever holds fixed
@@ -92,7 +93,7 @@ that depend on this one) is in `../CLAUDE.md`.
     versions of sheets (made with Customize), setlists, songs and lyrics.
   - `arrangements/<sheet_id>/index.json` + `<file_id>.<ext>` (under the
     song's id while it has no lead sheet).
-  - `shares.json`: share-link tokens.
+  - `shares.json`: the admin's share-link tokens (members' are in `accounts.db`).
   - `accounts/`: the members' (SQLite and sealed files, `accounts.md`), and
     `deleted-accounts.json`.
 - Env vars (all in Coolify): `ADMIN_PASSWORD`, `SESSION_SECRET`, `API_TOKEN`
@@ -123,9 +124,9 @@ that depend on this one) is in `../CLAUDE.md`.
 | Who | How | Sees | Writes |
 | --- | --- | --- | --- |
 | Visitor | nothing | the editor, their own repertoire, sheets, lyrics and setlists (in their browser) | only their browser |
-| Member | a mailed link or code at `/login` | the same as a visitor, but their own things are on the server | only their own folder (`accounts.md`) |
+| Member | a mailed link or code at `/login` | the same as a visitor, but their own things are on the server | only their own folder (`accounts.md`), and share links to their own setlists |
 | Admin | `ADMIN_PASSWORD` at `/login/admin` | everything but what members have | the archive, versions, setlists, repertoire and lyrics on the server, Arrangements, share links |
-| Share link | `/gig/<token>` | one setlist with its notes, its charts, their Arrangements files and their lyrics (in live mode and as a PDF) | nothing |
+| Share link | `/gig/<token>` | one setlist with its notes, its charts and their lyrics (in live mode and as a PDF), and for the admin's setlists their Arrangements files | nothing |
 | Another site | `Authorization: Bearer <API_TOKEN>` | `/api/sheets`, `/api/sheets/{id}` | nothing |
 
 `/login/admin` is linked from nowhere (while there are no accounts `/login`

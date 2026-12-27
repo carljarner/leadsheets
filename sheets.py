@@ -85,11 +85,32 @@ def _clean_doc(doc: dict) -> dict:
         "updated_at": data_store.now(),
         "elements": elements,
     }
-    for field in LINK_FIELDS:
-        url = _clean_url(doc.get(field))
-        if url:
-            cleaned[field] = url
-    return cleaned
+    return cleaned | _clean_links(doc)
+
+
+def _clean_links(doc: dict) -> dict:
+    return {field: url for field in LINK_FIELDS if (url := _clean_url(doc.get(field)))}
+
+
+def as_shared(doc: dict) -> dict:
+    """One of a user's own sheets as others get it from a share link. Users'
+    own are stored as they come (user_store.py), and anyone can have an
+    account, so only what the page draws is passed on, checked: a practice
+    link that starts with javascript: would run in the browser of whoever
+    presses it."""
+    elements, based_on = doc.get("elements"), doc.get("based_on")
+    shared = {
+        "id": doc["id"],
+        "title": clean_text(doc.get("title")) or "Untitled",
+        "artist": clean_text(doc.get("artist")),
+        "key": clean_text(doc.get("key")),
+        "version_name": clean_text(doc.get("version_name")),
+        "elements": [e for e in elements if isinstance(e, dict)] if isinstance(elements, list) else [],
+    }
+    if isinstance(based_on, dict):
+        # Which lyrics (and Arrangements) a version has goes by its original.
+        shared["based_on"] = {"id": clean_text(based_on.get("id")), "source": clean_text(based_on.get("source")) or "archive"}
+    return shared | _clean_links(doc)
 
 
 def _save(leadsheet_id: str, cleaned: dict) -> dict:

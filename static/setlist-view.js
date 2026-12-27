@@ -1,7 +1,8 @@
 /* A setlist's page (setlist_view.html): its details, which save by
  * themselves, and its songs, changed in the setlist editor (setlist-edit.js).
  * From a share link (window.SHARED_GIG: the setlist and its songs' whole
- * sheets) it can only be read, and shows the songs' arrangements too.
+ * sheets) it can only be read, and shows the songs' arrangements too when
+ * the setlist is the admin's (window.ARRANGEMENTS).
  */
 (async function () {
   const store = window.leadsheetStore;
@@ -41,7 +42,7 @@
   // The details save by themselves, a moment after typing stops.
   function wireDetails() {
     const edit = document.getElementById('gig-edit');
-    const shareBtn = document.getElementById('gig-link'); // the admin's
+    const shareBtn = document.getElementById('gig-link'); // not a visitor's
     // What names the setlist, once there is one to name.
     function showStored() {
       edit.href = `/setlist/edit${nameInUrl(doc)}`;
@@ -124,7 +125,7 @@
   document.getElementById('gig').hidden = false;
   if (shared) {
     document.getElementById('gig-lyrics').hidden = !hasSongs;
-    wireArrangements();
+    if (window.ARRANGEMENTS) wireArrangements();
   }
 
   /* ---------- Arrangements (from a share link) ---------- */

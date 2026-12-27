@@ -36,18 +36,21 @@ which is only there when there are any.
     pedal, swipes or clicks change song, `L` switches between sheets and
     lyrics, `F` is fullscreen. Everything is loaded at the start, so it
     keeps working without a network.
-  - **Share links** (admin): **Share link** on a setlist's page makes a secret
-    link, `/gig/<token>`, for the band. Anyone with it, logged in or not, sees
+  - **Share links** (with an account, and the admin): **Share link** on a
+    setlist's page makes a secret link, `/gig/<token>`, for those who play the gig.
+    Anyone with it, logged in or not, sees
     that page read-only, without the tabs: the details and notes, the lead
     sheets in the setlist's key, the PDFs, and live mode with the songs'
     lyrics. **Lyrics** downloads one PDF of all the songs' lyrics, each in
     the setlist's key, after a page listing the songs without any.
     **Overview** and **Arrangements**, above the songs, switch between the
-    list and cards with the songs' Arrangements files. Nothing outside the
+    list and cards with the songs' Arrangements files. Only the admin's setlists
+    have that switch, since members have no Arrangements. Nothing outside the
     setlist is served, and a link that no longer works says "Link is
     expired". **Turn off** removes the link (as does deleting the setlist);
-    **Create link** then makes a new one; the old one stays off. Tokens live
-    in `DATA_DIR/shares.json` (`shares.py`). `/gig/` pages send `noindex` and
+    **Create link** then makes a new one; the old one stays off. The admin's
+    tokens live in `DATA_DIR/shares.json`, a member's with their account
+    (`shares.py`), and go when it's deleted. `/gig/` pages send `noindex` and
     `no-referrer`.
 - **Lyrics** (`/lyrics`): an A4 page in two columns per song, with section
   headings and blue or red highlights. Saves by itself. On a phone they can
@@ -136,7 +139,8 @@ Anyone can make one since 27 December 2026. (The code has accounts once
   much space it takes. What they save is encrypted on the disk, and nothing on
   the site or the server shows it. The app has the key, so it isn't
   impossible, and the privacy page (`/privacy`) says so.
-- Members don't have Arrangements or share links, and don't see the archive.
+- Members can share a setlist with a link (see "Setlist"). They don't have
+  Arrangements, and don't see the archive.
 
 **On the server** (`ssh web-1`), in the app's container:
 

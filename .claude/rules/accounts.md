@@ -58,8 +58,12 @@ paths:
 - **The database** (`accounts/accounts.db`): only ever add to `_SCHEMA`, since
   two versions run side by side during a deploy. What depends on what's there
   is looked up inside the same `_change()` that uses it.
+- **Share links** (`accounts.share` and those after it, used by `shares.py`) are a
+  table in the same database, so they go with the account and are backed up with it.
+  A token is found by its hash, and kept sealed as well, since the setlist's page
+  shows the link again. What a link opens is in `setlists.md`.
 - **Deleting** first writes the id in `deleted-accounts.json`, then removes the
-  row (its logins go with it) and the folder. `accounts.start()` does it again
+  row (its logins and share links go with it) and the folder. `accounts.start()` does it again
   for those ids, so neither a crash nor a restored backup brings an account
   back. A folder without an account is left alone if its id isn't there: then
   it may be the database that was lost.

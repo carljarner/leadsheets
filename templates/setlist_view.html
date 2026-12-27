@@ -9,7 +9,8 @@
    (/setlist/edit). The setlist's id is in the URL's #fragment, #new for a
    new one -- or, from a share link (/gig/<token>, shared set), the setlist
    comes with the page and can only be read. #}
-{% set admin = role == 'admin' and not shared %}
+{% set may_share = on_server and not shared %}
+{% set arrangements = shared and folders is not none %}
 {% if not shared %}<a href="/setlist" class="back-link">&larr; Setlists</a>{% endif %}
 <div id="gig" class="gig-page" hidden>
   <h1 id="gig-name"></h1>
@@ -33,7 +34,7 @@
       </div>
       <div class="gig-actions-row">
         {% if shared %}<a id="gig-lyrics" class="button-link" href="{{ shared.base }}/lyrics">Lyrics</a>{% endif %}
-        {% if admin %}<button type="button" id="gig-link" class="button-link">Share link</button>{% endif %}
+        {% if may_share %}<button type="button" id="gig-link" class="button-link">Share link</button>{% endif %}
         <a id="gig-live" class="button-link" href="{{ shared.base + '/live' if shared else '/setlist/live' }}">Live mode</a>
         {{ pdf.leadsheets_menu() }}
       </div>
@@ -44,13 +45,13 @@
       <div class="gig-songs-view">
         <div class="top-box__header">
           <h2>Setlist</h2>
-          {# The band can't edit, and has no Arrangements tab: the songs' files are here. #}
-          {% if shared %}
+          {# Who has the link can't edit. In the admin's setlists they get the songs' Arrangements here. #}
+          {% if arrangements %}
           <div id="gig-show" class="view-switch" role="group" aria-label="Show">
             <button type="button" data-show="overview" aria-pressed="true">Overview</button>
             <button type="button" data-show="arrangements" aria-pressed="false">Arrangements</button>
           </div>
-          {% else %}<a id="gig-edit" class="button-link btn-small" href="/setlist/edit">Edit</a>{% endif %}
+          {% elif not shared %}<a id="gig-edit" class="button-link btn-small" href="/setlist/edit">Edit</a>{% endif %}
         </div>
         <table id="gig-table" class="gig-songs-table">
           <thead>
@@ -63,7 +64,7 @@
           </thead>
           <tbody id="gig-songs"></tbody>
         </table>
-        {% if shared %}<ul id="gig-cards" class="setlist-cards arr-cards gig-cards" hidden></ul>{% endif %}
+        {% if arrangements %}<ul id="gig-cards" class="setlist-cards arr-cards gig-cards" hidden></ul>{% endif %}
         <p id="gig-empty" class="muted" hidden>No songs yet.</p>
       </div>
     </div>
@@ -71,13 +72,13 @@
 </div>
 <p id="gig-missing" class="muted" hidden>This setlist isn't saved in this browser.</p>
 
-{% if admin %}
+{% if may_share %}
 {# The setlist's share link: anyone with it sees this gig, without logging in. #}
 <div id="share-modal" class="modal-overlay" data-manual-close hidden>
   <div class="modal-box share-box" role="dialog" aria-modal="true" aria-labelledby="share-title">
     <button type="button" id="share-close" class="share-box__close" aria-label="Close" title="Close">×</button>
     <p id="share-title" class="share-box__title">Share link</p>
-    <p class="share-box__note">Anyone with the link sees this setlist, its notes, lead sheets, lyrics and arrangements, without logging in.</p>
+    <p class="share-box__note">Anyone with the link sees this setlist, its notes, lead sheets{{ ', lyrics and arrangements' if role == 'admin' else ' and lyrics' }}, without logging in.</p>
     <div id="share-link" class="share-box__link" hidden>
       <input type="text" id="share-url" readonly aria-label="Share link" />
       <button type="button" id="share-copy" class="primary btn-small">Copy</button>
@@ -104,11 +105,14 @@
 {% endblock %}
 
 {% block scripts %}
-{% set admin = role == 'admin' and not shared %}
+{% set may_share = on_server and not shared %}
+{% set arrangements = shared and folders is not none %}
 <script>
   window.LIBRARY = {{ library|tojson }};
   {% if shared %}
   window.SHARED_GIG = {{ shared|tojson }};
+  {% endif %}
+  {% if arrangements %}
   window.ARRANGEMENTS = { folders: {{ folders|tojson }}, canEdit: false, baseUrl: `${window.SHARED_GIG.base}/arrangements` };
   {% endif %}
 </script>
@@ -119,7 +123,7 @@
 <script src="{{ static('setlists.js') }}"></script>
 <script src="{{ static('setlist-pdf.js') }}"></script>
 <script src="{{ static('date-picker.js') }}"></script>
-{% if shared %}<script src="{{ static('arrangements.js') }}"></script>{% endif %}
-{% if admin %}<script src="{{ static('share-link.js') }}"></script>{% endif %}
+{% if arrangements %}<script src="{{ static('arrangements.js') }}"></script>{% endif %}
+{% if may_share %}<script src="{{ static('share-link.js') }}"></script>{% endif %}
 <script src="{{ static('setlist-view.js') }}"></script>
 {% endblock %}

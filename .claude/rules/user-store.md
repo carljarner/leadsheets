@@ -53,11 +53,13 @@ Promise, so pages don't care which they get.
   gone into a sheet of its own (drops `based_on`). Always pass the whole
   archive the user can see: a partial list would cut real versions loose.
   For a visitor that list is empty on purpose.
-- Deleting the admin's sheet or song also deletes its arrangements; deleting
-  the admin's setlist also revokes its share link (`doc_delete` in
-  `routes/me.py`). **Only for `user == ADMIN`**: both are found by the id
-  alone, and another owner can save a record with any id, so without that
-  check deleting it would delete the admin's.
+- Deleting a setlist also revokes its owner's share link (`doc_delete` in
+  `routes/me.py`). Deleting the admin's sheet or song also deletes its
+  arrangements, **only for `user == ADMIN`**: those are found by the id alone, and
+  another owner can save a record with any id, so without that check deleting it
+  would delete the admin's.
+- `store.shareLink(id, method)` gets, makes or removes a setlist's share link. It
+  goes through the server backend for the `X-Leadsheets-User` header.
 - What was saved in a browser at www.leadsheets.dk is copied to the site by
   `routes/www.py` (see `server.md`), with `importAll`, so by the same merge.
 - Storage can be blocked or full: reads fall back to nothing, writes reject,

@@ -265,6 +265,11 @@
         const resp = await ask(url(kind, id), { method: 'DELETE' });
         if (resp.status !== 404) await check(resp);
       },
+      async shareLink(id, method) {
+        const resp = await check(await ask(url('setlists', id) + '/share', { method }));
+        const path = method === 'DELETE' ? null : (await resp.json()).path;
+        return path && location.origin + path;
+      },
     };
   })();
 
@@ -428,6 +433,11 @@
       if (sheet && sheet.based_on) await backend.remove('lyrics', id);
       if (kind === 'sheets') await forgetLostOriginals(null);
     },
+
+    // A setlist's share link (static/share-link.js), null when it has none:
+    // 'GET' it, 'POST' for a new one, or 'DELETE' it. Only what's on the
+    // server can be shared.
+    async shareLink(id, method) { await ready; return server.shareLink(id, method); },
 
     // Call with the archive's sheet ids, on a page that has them.
     async forgetLostOriginals(archiveIds) { await ready; return forgetLostOriginals(archiveIds); },

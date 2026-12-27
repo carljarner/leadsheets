@@ -1,7 +1,7 @@
 {% extends "base.html" %}
-{# What each tab does, for everyone but the admin (whose Arrangements, share
-   links and archive aren't described here). Lead Sheets is last, since it has
-   the keyboard shortcuts under it. They're written here by hand: the keys
+{# What each tab does, for everyone but the admin (whose Arrangements and
+   archive aren't described here). Lead Sheets is last, since it has the
+   keyboard shortcuts under it. They're written here by hand: the keys
    themselves are in static/leadsheet-editor.js. #}
 {% block title %}How it works{% endblock %}
 {% block container_class %}container--help{% endblock %}
@@ -52,6 +52,9 @@
   <li>Click a song on the setlist's page to open its lead sheet in that key.</li>
   <li><strong>Lead sheets</strong> makes one PDF of all the songs, in their original keys or the setlist's. <strong>Setlist</strong> also adds a page with the setlist, and one before each set. With <strong>Custom</strong> you pick the songs.</li>
   <li><strong>Live mode</strong> is for the stage: one song at a time, as lead sheets or lyrics. Change song with the arrow keys, a page-turn pedal, a swipe or a click. <strong>L</strong> switches between lead sheets and lyrics, and <strong>F</strong> is fullscreen. Once it's open, it works without internet.</li>
+  {% if accounts_on %}
+  <li><strong>Share link</strong> makes a link to the setlist for those you play with. They see its notes, lead sheets and lyrics and have Live mode, without logging in, but can't change anything. <strong>Turn off</strong> stops the link. You need an account to share.</li>
+  {% endif %}
 </ul>
 
 <h2>Lead Sheets</h2>

@@ -35,7 +35,7 @@ two look alike on purpose. The admin's alone; a visitor gets 404.
 - **The page** gets the library (`library.md`) and every folder as JSON; each write answers
   with what changed, so nothing is fetched again. Built with
   `createElement`/`textContent` only.
-- **Reused on share links**: `/gig/<token>` (`setlist_view.html`) sets
+- **Reused on the admin's share links** (a member's have none): `/gig/<token>` (`setlist_view.html`) sets
   `window.ARRANGEMENTS` and builds read-only cards with
   `window.ArrangementCards.card(entry)` (extra: `uid`, `keyLabel`, and
   `baseUrl` for the files), without `library.js`. Check it after changing

@@ -182,6 +182,58 @@ async function pagesOfAMember() {
   ok(await page.evaluate(async () => (await leadsheetStore.get('sheets', 'draft-one')).artist) === 'New artist', 'a member edits a lead sheet');
 }
 
+// A member's share link: made on the setlist's page, opened by someone without
+// an account on a phone, and turned off.
+async function sharing() {
+  const { ctx, page } = await device();
+  await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: B });
+  await enter(page, 'gro@example.com', 'Gro'); await fill(page);
+  await page.goto(`${B}/setlist/view#new`); await idle(page);
+  ok(await page.isHidden('#gig-link'), 'a new setlist has no Share link before there is something in it');
+  await page.goto('about:blank'); await page.goto(`${B}/setlist/view#setlist-one`); await idle(page);
+  await page.click('#gig-link'); await page.waitForSelector('#share-create:not([hidden])'); await shot(page, 'share-none');
+  ok(/lead sheets and lyrics, without/.test(await page.textContent('.share-box__note')), 'it says what others will see, and no arrangements');
+  await page.click('#share-create'); await page.waitForSelector('#share-link:not([hidden])'); await page.waitForSelector('#share-status:not([hidden])'); await shot(page, 'share-made');
+  const link = await page.inputValue('#share-url');
+  ok(link.startsWith(`${B}/gig/`) && await page.evaluate(() => navigator.clipboard.readText()) === link, `the link is made and copied (${link})`);
+  await page.click('#share-close'); await page.click('#gig-link'); await page.waitForSelector('#share-link:not([hidden])');
+  ok(await page.inputValue('#share-url') === link, 'and is the same the next time');
+  await page.goto(`${B}/setlist`); await idle(page); await shot(page, 'share-list');
+  ok(await page.isVisible('.setlist-card__shared'), 'the list of setlists says it is shared');
+
+  for (const [name, options] of [['computer', undefined], ['phone', pw.devices['iPhone SE']]]) {
+    const { page: guest } = await device(options);
+    await guest.goto(link); await idle(guest); await shot(guest, `gig-${name}`);
+    ok(await guest.textContent('#gig-name') === 'Wedding' && await guest.textContent('.gig-song') === 'First song' && /E \(2 ↑\)/.test(await guest.textContent('#gig-songs')), `it opens without an account, with the songs in their keys (${name})`);
+    ok(!await guest.locator('#gig-show, #gig-edit, #gig-link, .main-nav').count() && await guest.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `with no Arrangements and nothing to edit (${name})`);
+    const [lyrics] = await Promise.all([guest.waitForEvent('download'), guest.click('#gig-lyrics')]);
+    ok(lyrics.suggestedFilename() === 'Wedding, lyrics.pdf', 'the lyrics are a PDF');
+    await guest.click('#leadsheets-btn');
+    const [sheets] = await Promise.all([guest.waitForEvent('download'), guest.click('#leadsheets-menu [data-mode=setlist]')]);
+    ok(sheets.suggestedFilename() === 'Wedding, lead sheets.pdf', 'and so are the lead sheets');
+    await guest.click('.gig-song'); await idle(guest); await shot(guest, `gig-${name}-sheet`);
+    ok(/Key: E \(2 ↑\)/.test(await guest.textContent('#sheet-svg')) && !await guest.locator('#practice-links a[href^="javascript"]').count(), 'a song opens its lead sheet in the setlist\'s key');
+    await guest.click('.back'); await guest.waitForURL(link); await idle(guest);
+    await guest.click('#gig-live'); await guest.waitForSelector('#live-sheet svg'); await shot(guest, `gig-${name}-live`);
+    await guest.keyboard.press('l'); await guest.waitForSelector('#live-sheet .lyrics-sheet'); await shot(guest, `gig-${name}-live-lyrics`);
+    ok(/La la la/.test(await guest.textContent('#live-sheet')), 'live mode has the lead sheet and the lyrics');
+    ok(await guest.evaluate(() => document.cookie === '' && !Object.keys(localStorage).some(k => /^leadsheets:(song|draft|setlist|lyric):/.test(k))), 'nothing is left in their browser');
+  }
+
+  // Turned off.
+  await page.goto('about:blank'); await page.goto(`${B}/setlist/view#setlist-one`); await idle(page);
+  await page.click('#gig-link'); await page.click('#share-off'); await shot(page, 'share-off');
+  await page.click('#share-confirm-ok'); await page.waitForSelector('#share-create:not([hidden])');
+  const { page: late } = await device();
+  await late.goto(link); await shot(late, 'gig-off');
+  ok(/Link is expired/i.test(await late.textContent('main')), 'after Turn off the link is dead');
+  const { page: visitor } = await device();
+  await visitor.goto(`${B}/setlist`); await idle(visitor); await fill(visitor);
+  await visitor.goto(`${B}/setlist/view#setlist-one`); await idle(visitor);
+  ok(await visitor.isVisible('#gig-live') && !await visitor.locator('#gig-link').count(), 'a visitor, whose setlists are in the browser, has no Share link');
+  await visitor.goto(`${B}/how-it-works`); await shot(visitor, 'how-it-works');
+}
+
 // Logged out in another tab while there's a page open.
 async function tabs() {
   const { ctx, page } = await device();
@@ -217,6 +269,12 @@ async function others() {
   await page.waitForFunction(async () => (await leadsheetStore.list('repertoire')).some(s => s.title === 'Admin song'));
   await page.reload(); await idle(page);
   ok(await titles(page, 'repertoire') === 'Admin song' && await page.isVisible('text=Arrangements'), 'the admin works as before');
+  await page.evaluate(() => leadsheetStore.save('setlists', 'admins-gig', { name: 'Admin gig', date: '', notes: '', rows: [] }));
+  await page.goto(`${B}/setlist/view#admins-gig`); await idle(page);
+  await page.click('#gig-link'); await page.click('#share-create'); await page.waitForSelector('#share-link:not([hidden])'); await shot(page, 'share-admin');
+  ok(/lyrics and arrangements/.test(await page.textContent('.share-box__note')), 'also sharing a setlist, with the arrangements');
+  await page.goto(await page.inputValue('#share-url')); await idle(page);
+  ok(await page.textContent('#gig-name') === 'Admin gig', 'and the link opens it');
   const old = await device();
   await old.page.goto(`${B}/login/link/${'x'.repeat(43)}`); await shot(old.page, 'old-link');
   ok(/doesn't work/.test(await old.page.textContent('main h1')), 'an old link says so');
@@ -224,7 +282,7 @@ async function others() {
 }
 
 try {
-  await Promise.all([moving(), forgetting(), devices(), pagesOfAMember(), tabs(), others()]);
+  await Promise.all([moving(), forgetting(), devices(), pagesOfAMember(), sharing(), tabs(), others()]);
 } catch (err) { ok(false, err.message.split('\n').slice(0, 4).join(' ') + (err.stack.match(/browser\.mjs:\d+/) || [''])[0]); }
 ok(!errors.length, `no script errors: ${errors.join(' | ')}`);
 ok(!/Traceback/.test(fs.readFileSync(`${TMP}/app.err`, 'utf8')), 'the app logged no errors');

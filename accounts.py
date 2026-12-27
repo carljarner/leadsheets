@@ -5,7 +5,7 @@ Nobody has a password. To log in, people type their email and get a link and a
 accounts at all once DATA_KEY is set (vault.py), and SIGNUPS says who can make
 one: "off", "invite" (through a link with INVITE_CODE in it) or "open".
 
-    DATA_DIR/accounts/accounts.db                   accounts, logins (SQLite)
+    DATA_DIR/accounts/accounts.db                   accounts, logins, share links (SQLite)
     DATA_DIR/accounts/<account id>/<kind>/<id>.enc  their records (user_store.py)
     DATA_DIR/deleted-accounts.json                  ids deleted lately
 
@@ -31,7 +31,7 @@ from pathlib import Path
 
 import data_store
 import vault
-from errors import Refused
+from errors import NotFound, Refused
 
 SIGNUPS = os.environ.get("SIGNUPS", "").strip().lower() or "off"
 
@@ -87,6 +87,13 @@ CREATE TABLE IF NOT EXISTS asks (
     proven INTEGER NOT NULL DEFAULT 0,
     expires INTEGER NOT NULL,
     PRIMARY KEY (purpose, asker)
+);
+CREATE TABLE IF NOT EXISTS shares (
+    account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+    setlist_id TEXT NOT NULL,
+    hash TEXT NOT NULL UNIQUE,
+    token BLOB NOT NULL,
+    PRIMARY KEY (account_id, setlist_id)
 );
 """
 
@@ -445,7 +452,7 @@ def _remove(account_id: str) -> None:
             db.execute("DELETE FROM asks WHERE email = ?", (account["email"],))
         for purpose in ("leave", "email", "delete"):
             db.execute("DELETE FROM asks WHERE purpose = ? AND asker = ?", (purpose, _hash(f"account {account_id}")))
-        db.execute("DELETE FROM accounts WHERE id = ?", (account_id,))  # and its sessions with it
+        db.execute("DELETE FROM accounts WHERE id = ?", (account_id,))  # its sessions and share links go with it
     shutil.rmtree(folder(account_id), ignore_errors=True)
 
 
@@ -460,6 +467,49 @@ def _delete_again() -> None:
     recent = {account_id: day for account_id, day in deleted.items() if day >= oldest}
     if recent != deleted:
         data_store.save_json(_DELETED, recent)
+
+
+# ── Their share links (shares.py) ─────────────────────────────────────
+# Here and not in a file beside the admin's, so they disappear with the account
+# and are backed up like the rest of it. A link is found by its token's hash.
+# The token itself is kept too, since the setlist's page shows the link again,
+# but sealed: nobody can open a setlist with what's in the database.
+
+def share(account_id: str, setlist_id: str, token: str) -> None:
+    """Makes `token` the setlist's only one."""
+    sealed = vault.seal(account_id, f"share/{setlist_id}", token.encode())
+    with _change() as db:
+        if not db.execute("SELECT 1 FROM accounts WHERE id = ?", (account_id,)).fetchone():
+            raise NotFound(account_id)  # deleted while this was on its way
+        db.execute(
+            "INSERT OR REPLACE INTO shares (account_id, setlist_id, hash, token) VALUES (?, ?, ?, ?)",
+            (account_id, setlist_id, _hash(token), sealed),
+        )
+
+
+def unshare(account_id: str, setlist_id: str) -> None:
+    with _open() as db:
+        db.execute("DELETE FROM shares WHERE account_id = ? AND setlist_id = ?", (account_id, setlist_id))
+
+
+def shared_with(token: str) -> tuple[str, str] | None:
+    """Whose setlist the token opens, and its id."""
+    with _open() as db:
+        row = db.execute("SELECT account_id, setlist_id FROM shares WHERE hash = ?", (_hash(token),)).fetchone()
+    return tuple(row) if row else None
+
+
+def share_token(account_id: str, setlist_id: str) -> str | None:
+    with _open() as db:
+        row = db.execute(
+            "SELECT token FROM shares WHERE account_id = ? AND setlist_id = ?", (account_id, setlist_id)
+        ).fetchone()
+    return vault.unseal(account_id, f"share/{setlist_id}", row["token"]).decode() if row else None
+
+
+def shared_setlists(account_id: str) -> list[str]:
+    with _open() as db:
+        return [row["setlist_id"] for row in db.execute("SELECT setlist_id FROM shares WHERE account_id = ?", (account_id,))]
 
 
 # ── Their folders ─────────────────────────────────────────────────────
