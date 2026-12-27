@@ -26,7 +26,8 @@ paths:
   data gets a line in `tests/test_site.py`.
 - **There are accounts once `DATA_KEY` is set.** Without it `/login` is the
   admin's and the other pages are 404. `SIGNUPS` (`off`, `invite`, `open`) only
-  says who can make a new one.
+  says who can make a new one. On the live site it's `open` since 27 December
+  2026: Carl wanted no invite period. `invite` still works, but isn't used.
 - **No passwords** (Carl's decision). A login is a mail with a link and a
   6-digit code. The link works in any browser, but only after a button is
   pressed (mail programs open links by themselves), and logs in *that*
@@ -64,7 +65,10 @@ paths:
   it may be the database that was lost.
 - **Members' data is backed up apart** (`scripts/backup-accounts`, README), and
   is left out of the nightly job, which keeps things for a year. The privacy
-  page promises 40 days.
+  page promises 40 days: 28 in restic, and 7 more before Backblaze throws
+  removed files away. The script on web-1 is a copy, so a change here has to be
+  copied there too. Anything new with members' data in it must be inside
+  `accounts/`, or the shared backup keeps it for a year.
 - **Whose page is it?** `base.html` sets `LEADSHEETS_OWNER`, the store sends it
   as `X-Leadsheets-User` with every `/me` request, and `web.require_owner`
   answers 409 when that isn't who's logged in now. Otherwise a tab from before

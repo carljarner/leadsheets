@@ -117,7 +117,8 @@ two backends with the same methods:
 
 ### Accounts
 
-There are accounts once `DATA_KEY` is set. Until then nothing about them shows.
+Anyone can make one since 27 December 2026. (The code has accounts once
+`DATA_KEY` is set. Without it nothing about them shows.)
 
 - **Logging in and signing up** is the same page, `/login`. There are no
   passwords: people type their email and get a mail with a link and a 6-digit
@@ -147,36 +148,44 @@ docker exec -it $app python manage.py check                       # can every re
 Only change someone's address when you're sure who they are: it gives away the
 account.
 
-**Turning it on**
+**How it's set up** (all of it done on 27 December 2026)
 
-1. **Scaleway:** make an account and a project, add the domain
-   `mail.leadsheets.dk` under Transactional Email, and put the DNS records it
-   lists (SPF, DKIM, DMARC, MX) at Simply.com. Make an API key that may only send
-   mail in that project.
+1. **Scaleway** (organization WebCarl, project Lead Sheets) sends the mails. The
+   domain `mail.leadsheets.dk` is added under Transactional Email (plan
+   Essential), with the DNS records it lists (SPF, DKIM, DMARC, MX) at
+   Simply.com. The API key belongs to the IAM application `leadsheets`, whose
+   policy only allows `TransactionalEmailEmailApiCreate` in that project: it can
+   send mail and nothing else.
 2. **Mail to kontakt@leadsheets.dk:** Forward Email passes it on, as on
    jamesband.dk. The DNS records go on `leadsheets.dk` itself: MX
    `mx1.forwardemail.net` and `mx2.forwardemail.net`, and a TXT
    `forward-email=kontakt:<your address>`. The privacy page names both.
-3. **Backup** (before anyone signs up, or their data ends up in the backups that
-   are kept for a year):
-   - Add `--exclude /srv/leadsheets/data/accounts` to
-     `/usr/local/bin/backup-srv`.
-   - Copy `scripts/backup-accounts` to `/usr/local/bin/`, and make
-     `/root/.restic-accounts-env` (mode 600) with a `RESTIC_REPOSITORY` of its
-     own and a `RESTIC_PASSWORD`. Run `restic init` once, and the script nightly
-     from `/etc/cron.d`.
-   - On web-1 this was done on 27 December 2026: the repository is the folder
-     `leadsheets-accounts` in the same Backblaze bucket, the script runs at 04:15
-     and writes to `/var/log/backup-accounts.log`. Backblaze keeps removed files
-     for 7 days more, so deleted things are gone after about 35 days.
-4. **Coolify:** set the variables below, all at once. The app doesn't start when
-   one is missing, and then the version before goes on running.
-5. Put `DATA_KEY` and the new `RESTIC_PASSWORD` in the password manager. **Without
-   `DATA_KEY` every member's songs are lost for good**, also in the backups.
+3. **Backup.** The accounts have their own, since the shared one keeps things for
+   up to a year and people are promised that what they delete is gone within 40
+   days:
+   - `/usr/local/bin/backup-srv` (all of `/srv`, 03:30) leaves them out with
+     `--exclude /srv/leadsheets/data/accounts`.
+   - `/usr/local/bin/backup-accounts` (04:15, `/etc/cron.d/backup-accounts`) is
+     a copy of `scripts/backup-accounts`; copy it over again after a change. It
+     keeps 28 days and writes to `/var/log/backup-accounts.log`. Backblaze keeps
+     removed files for 7 days more, so deleted things are gone after about 35.
+   - `/root/.restic-accounts-env` (mode 600) has its repository, the folder
+     `leadsheets-accounts` in the bucket `carl-web1-backup`, and its own
+     `RESTIC_PASSWORD`.
+4. **Coolify** has the variables below. When they change, press Redeploy. The app
+   doesn't start when one is missing or wrong, and then the version before goes
+   on running.
+5. **The password manager** has `DATA_KEY`, the `RESTIC_PASSWORD` of the accounts'
+   backup, and Scaleway's secret key. **Without `DATA_KEY` every member's songs
+   are lost for good**, also in the backups.
 
-`SIGNUPS=invite` with an `INVITE_CODE` lets in those who are sent
-`https://leadsheets.dk/login?invite=<code>`. A new code stops the old link.
-`SIGNUPS=off` stops new accounts, and those there are go on working.
+**Who can sign up** is `SIGNUPS`. On the site it's `open`. `off` stops new accounts
+(if someone misuses it, say), and those there are go on working. `invite` with an
+`INVITE_CODE` lets in only those who are sent
+`https://leadsheets.dk/login?invite=<code>`, and a new code stops the old link.
+
+**Once a month:** `ssh web-1 tail -20 /var/log/backup-accounts.log` should end with
+`no errors were found`.
 
 **Restoring the accounts:** stop the app, then
 
@@ -188,7 +197,10 @@ cd /tmp/restore/srv/leadsheets/data/accounts && mv accounts.copy.db accounts.db
 
 Put the folder back at `/srv/leadsheets/data/accounts` and start the app. It
 deletes the accounts again that were deleted since the backup. `manage.py check`
-says whether everything can be opened.
+says whether everything can be opened. On a new server, make
+`/root/.restic-accounts-env` again first: the repository above, a key from
+Backblaze and the password from the password manager. The app needs the same
+`DATA_KEY` as before.
 
 **A new mail key every year.** Scaleway's keys last a year at most, and this one
 was made on 27 December 2026. When it runs out, no mail is sent: nobody can log
@@ -266,7 +278,7 @@ Only for accounts (all of them when `DATA_KEY` is set, except as noted):
 |---|---|
 | `DATA_KEY` | Encrypts what members save. 64 hexadecimal characters: `python3 -c "import secrets; print(secrets.token_hex(32))"`. Never change it, and never lose it |
 | `SIGNUPS` | Who can make an account: `off` (the default), `invite` or `open` |
-| `INVITE_CODE` | For `invite`: a random code, or several separated by commas: `python3 -c "import secrets; print(secrets.token_urlsafe(12))"` |
+| `INVITE_CODE` | Only for `invite`, so not set now: a random code, or several separated by commas: `python3 -c "import secrets; print(secrets.token_urlsafe(12))"` |
 | `MAIL_API_KEY` | The secret key of a Scaleway API key. It runs out after a year (see above) |
 | `MAIL_PROJECT_ID` | The Scaleway project the mail domain is in |
 | `MAIL_FROM` | Optional. The sender, `login@mail.leadsheets.dk` by default |

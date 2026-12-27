@@ -1,13 +1,13 @@
 # leadsheets.dk
 
 A lead sheet editor and setlist tool at leadsheets.dk, split out of the
-James Band intern app. The tool is public and works without a login; people can
-make an account to have their things on every device (once it's turned on, see
-`accounts.md`). The admin's archive of sheets is private. README.md describes what each page does for a person;
-this file holds the internals. Per-area detail is in `.claude/rules/`, which
-loads when you touch the matching files. The shared context for all of
-Carl's repos (web-1, deploys, the repos that depend on this one) is in
-`../CLAUDE.md`.
+James Band intern app. The tool is public and works without a login; anyone can
+make an account to have their things on every device (since 27 December 2026,
+see `accounts.md`). The admin's archive of sheets is private. README.md
+describes what each page does for a person; this file holds the internals.
+Per-area detail is in `.claude/rules/`, which loads when you touch the matching
+files. The shared context for all of Carl's repos (web-1, deploys, the repos
+that depend on this one) is in `../CLAUDE.md`.
 
 ## Stack
 
@@ -97,8 +97,15 @@ Carl's repos (web-1, deploys, the repos that depend on this one) is in
 - Env vars (all in Coolify): `ADMIN_PASSWORD`, `SESSION_SECRET`, `API_TOKEN`
   (one per consumer; James Band holds one), `DATA_DIR=/data`,
   `SECURE_COOKIES=1`. Password and token vars are comma-separated lists. For
-  accounts: `DATA_KEY`, `SIGNUPS`, `INVITE_CODE`, `MAIL_API_KEY`,
-  `MAIL_PROJECT_ID` (README has the table).
+  accounts: `DATA_KEY`, `SIGNUPS=open`, `MAIL_API_KEY`, `MAIL_PROJECT_ID`
+  (README has the table, also of those that aren't set). **`DATA_KEY` must
+  never change:** without it everything the members have saved is lost.
+- Mail: Scaleway sends the login mails from `login@mail.leadsheets.dk`, with a
+  key that **runs out around 27 December 2027** (README, "A new mail key every
+  year"). Forward Email passes mail to `kontakt@leadsheets.dk` on to Carl.
+- Backups: `accounts/` has its own (`/usr/local/bin/backup-accounts` on web-1,
+  from `scripts/`), and must stay out of the shared `backup-srv`. A change to
+  the script here has to be copied to the server by hand.
 - Local development (port 10001, so it can run beside James Band on 10000):
   ```bash
   # optional: real data, but never the members'
