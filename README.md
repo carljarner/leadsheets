@@ -165,6 +165,10 @@ account.
      `/root/.restic-accounts-env` (mode 600) with a `RESTIC_REPOSITORY` of its
      own and a `RESTIC_PASSWORD`. Run `restic init` once, and the script nightly
      from `/etc/cron.d`.
+   - On web-1 this was done on 27 December 2026: the repository is the folder
+     `leadsheets-accounts` in the same Backblaze bucket, the script runs at 04:15
+     and writes to `/var/log/backup-accounts.log`. Backblaze keeps removed files
+     for 7 days more, so deleted things are gone after about 35 days.
 4. **Coolify:** set the variables below, all at once. The app doesn't start when
    one is missing, and then the version before goes on running.
 5. Put `DATA_KEY` and the new `RESTIC_PASSWORD` in the password manager. **Without
