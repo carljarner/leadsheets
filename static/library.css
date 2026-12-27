@@ -493,9 +493,15 @@ table.setlist-table select option { background: var(--surface); color: var(--tex
 .account-notice { color: var(--accent-2); }
 .account-delete { margin: 2.5rem 0 1rem; text-align: center; }
 .account-delete .error { display: inline-block; }
-.container--privacy { max-width: 680px; }
-.container--privacy h2 { margin: 2rem 0 0.5rem; font-size: 1.2rem; }
-.container--privacy li { margin-bottom: 0.4rem; }
+.container--privacy, .container--help { max-width: 680px; }
+.container--privacy h2, .container--help h2 { margin: 2rem 0 0.5rem; font-size: 1.2rem; }
+.container--privacy li, .container--help li { margin-bottom: 0.4rem; }
+/* The shortcuts (how_it_works.html), listed as in the note staff's editor. */
+.container--help h3 { margin: 2rem 0 0.5rem; font-size: 1rem; }
+.container--help h4 { margin: 0 0 0.5rem; font-size: 0.85rem; }
+.help-keys-columns { columns: 2; column-gap: 2.5rem; }
+.help-keys { margin-bottom: 1.75rem; break-inside: avoid; }
+@media (max-width: 700px) { .help-keys-columns { columns: auto; } }
 
 /* What a page can't save because of (static/user-store.js). */
 .logged-out {

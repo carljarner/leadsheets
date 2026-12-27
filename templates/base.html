@@ -53,6 +53,9 @@
       <a href="/arrangements" class="page-tabs__tab {{ 'is-active' if section == 'arrangements' }}"><span class="page-tabs__label" data-short="Arr" data-last>Arrangements</span></a>
       {% endif %}
       <a href="/repertoire" class="page-tabs__tab {{ 'is-active' if section == 'repertoire' }}"><span class="page-tabs__label" data-short="Rep">Repertoire</span></a>
+      {% if role != 'admin' %}
+      <a href="/how-it-works" class="page-tabs__tab {{ 'is-active' if section == 'how-it-works' }}"><span class="page-tabs__label" data-short="Help">How it works</span></a>
+      {% endif %}
     </div>
   </nav>
   <script>

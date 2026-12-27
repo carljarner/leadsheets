@@ -1,0 +1,155 @@
+{% extends "base.html" %}
+{# What each tab does, for everyone but the admin (whose Arrangements, share
+   links and archive aren't described here). Lead Sheets is last, since it has
+   the keyboard shortcuts under it. They're written here by hand: the keys
+   themselves are in static/leadsheet-editor.js. #}
+{% block title %}How it works{% endblock %}
+{% block container_class %}container--help{% endblock %}
+
+{# As in the editor: ⌘ on a Mac and Ctrl+ elsewhere (the script below). #}
+{% macro mod() %}<span data-mac="⌘">Ctrl+</span>{% endmacro %}
+
+{# (keys, what they do), the keys with "mod" where ⌘ or Ctrl+ goes. #}
+{% macro shortcuts(heading, rows) %}
+<section class="help-keys">
+  <h4>{{ heading }}</h4>
+  <dl class="staff-editor-help-list">
+    {% for keys, what in rows %}
+    <dt>{% for part in keys.split('mod') %}{% if not loop.first %}{{ mod() }}{% endif %}{{ part }}{% endfor %}</dt>
+    <dd>{{ what }}</dd>
+    {% endfor %}
+  </dl>
+</section>
+{% endmacro %}
+
+{% block content %}
+<h1>How it works</h1>
+<p>Start under <strong>Repertoire</strong> with the songs you play. The other tabs follow it: each song can have lyrics and a lead sheet, and songs with a lead sheet can go in a setlist. Everything saves by itself, except lead sheets, which have a <strong>Save</strong> button. Looking for the <a href="#shortcuts">keyboard shortcuts</a>?</p>
+
+<h2>Repertoire</h2>
+<p>The list of songs you play, with title, artist and key.</p>
+<ul>
+  <li>Press <strong>+</strong> to add a song. <strong>Add from lead sheets</strong> is there when you have lead sheets that belong to no song, and adds the songs for you.</li>
+  <li>Click in the table to change a song, and on <strong>Title</strong> or <strong>Artist</strong> to sort by it. A song with a lead sheet has the sheet's key, so it's changed there.</li>
+  <li>The icons show which songs have lyrics and a lead sheet. Click one to open it.</li>
+  <li><strong>×</strong> removes a song, and deletes its lyrics and lead sheet with it. You're asked twice first.</li>
+</ul>
+
+<h2>Lyrics</h2>
+<p>One page of lyrics per song. The songs that have lyrics are under <strong>Repertoire</strong>, and the rest under <strong>Missing</strong>. Click a song there to write its lyrics.</p>
+<ul>
+  <li>Type <strong>[Chorus]</strong> on its own line and press Enter to make it a section heading.</li>
+  <li>Select text and pick <strong>Blue</strong> or <strong>Red</strong> to highlight it.</li>
+  <li>Press <strong>{{ mod() }}Enter</strong> to start the right column at that line.</li>
+  <li>Text pasted from a Google Doc keeps its headings and highlights.</li>
+  <li>On a phone you can read lyrics, share them and save them as a PDF, but not change them.</li>
+</ul>
+
+<h2>Setlist</h2>
+<p>A setlist for each gig, with the upcoming ones first. Press <strong>+</strong> to make one, and fill in date, venue and notes.</p>
+<ul>
+  <li><strong>Edit</strong> is where you choose the songs, among those with a lead sheet. Drag them into order, drag in a pause between sets, and pick the key to play each song in under <strong>Transposed</strong>.</li>
+  <li>Click a song on the setlist's page to open its lead sheet in that key.</li>
+  <li><strong>Lead sheets</strong> makes one PDF of all the songs, in their original keys or the setlist's. <strong>Setlist</strong> also adds a page with the setlist, and one before each set. With <strong>Custom</strong> you pick the songs.</li>
+  <li><strong>Live mode</strong> is for the stage: one song at a time, as lead sheets or lyrics. Change song with the arrow keys, a page-turn pedal, a swipe or a click. <strong>L</strong> switches between lead sheets and lyrics, and <strong>F</strong> is fullscreen. Once it's open, it works without internet.</li>
+</ul>
+
+<h2>Lead Sheets</h2>
+<p>One page per song with its chords, rhythms and notes. As under Lyrics, click a song under <strong>Missing</strong> to make its lead sheet. A sheet has two modes, which you switch between at the top right:</p>
+<ul>
+  <li><strong>Practice</strong> is for playing. Transpose the sheet, open its links and print it. Transposing only changes what you see, not the saved sheet.</li>
+  <li><strong>Edit</strong> is for writing, and needs a wide screen such as a computer's. On a phone you can read, transpose and share a sheet, and save it as a PDF.</li>
+</ul>
+<p>In Edit mode:</p>
+<ul>
+  <li>Set the <strong>Sheet key</strong> first. Without one, the sheet can't be transposed.</li>
+  <li>Drag bars, rhythms and note staffs onto the page from the right, and section titles, text, endings, arrows and signs from the left.</li>
+  <li>Click something on the page to change it in the box on the left. Drag it to move it.</li>
+  <li>To type chords, click a row of bars, and then a bar in it. To write notes, click a note or rest in a rhythm or a note staff.</li>
+  <li>Add links to lyrics, YouTube and Spotify under <strong>Links</strong>, to have them in Practice mode.</li>
+</ul>
+<p><strong>Customize</strong>, in Practice mode, makes your own version of a sheet, for example for one gig, and leaves the original as it is. The version has lyrics of its own too. They're the same as the original's until you change them.</p>
+
+<h3 id="shortcuts">Keyboard shortcuts</h3>
+<p>They work in Edit mode.</p>
+{% set redo %}Redo<span data-mac=""> (or Ctrl+Y)</span>{% endset %}
+<div class="help-keys-columns">
+  {{ shortcuts('On the page', [
+    ('modS', 'Save'),
+    ('modZ', 'Undo'),
+    ('Shift+modZ', redo),
+    ('Shift+click', 'Select one more, or leave one out'),
+    ('← → ↑ ↓', 'Move what is selected a little'),
+    ('Shift+← → ↑ ↓', 'Move it further'),
+    ('modD', 'Copy what is selected'),
+    ('Delete', 'Delete what is selected'),
+    ('Enter or N', 'Open the selected rhythm or note staff'),
+    ('Esc', 'Leave a field, or select nothing'),
+  ]) }}
+  {{ shortcuts('In a chord box', [
+    ('Tab', 'Next box, also on to the next row'),
+    ('Shift+Tab', 'Previous box'),
+    ('mod+', 'One more chord in the bar'),
+    ('mod-', 'One fewer'),
+    ('Enter', 'Done'),
+  ]) }}
+  {{ shortcuts('What you can type in a chord box', [
+    ('-', 'A rest'),
+    ('r', 'Repeat the bar before'),
+    ('Am-', 'Tie the chord to the next one'),
+    ('Ft7 or F^7', 'F△7, a major 7th'),
+    ('/D', 'The same chord with a new bass note'),
+    ('-4', 'A rest of 4 bars, drawn in one bar'),
+    ('r- then r', 'In two bars after each other: repeat the 2 bars before'),
+    ('-- then -', 'In two bars after each other: one long rest'),
+  ]) }}
+  {{ shortcuts('In a rhythm or a note staff', [
+    ('A-G', 'Write a note and move on'),
+    ('3 4 5 6 7', '16th, 8th, quarter, half and whole note'),
+    ('.', 'Dot'),
+    ('0', 'Rest'),
+    ('Q W', 'Half or double the length'),
+    ('T', 'Tie to the next note'),
+    ('S', 'Slur to the next note, or over the selected ones'),
+    ('mod3', 'Triplet'),
+    ('Shift+S', 'Staccato'),
+    ('Shift+V', 'Accent'),
+    ('Shift+F', 'Fermata'),
+    ('← →', 'Previous or next note'),
+    ('mod← →', 'Previous or next bar'),
+    ('Shift+← →', 'Select several notes'),
+    ('Shift+mod← →', 'Select to the previous or next bar'),
+    ('Delete', 'Turn the selected notes into rests'),
+    ('modB', 'Add a bar'),
+    ('Shift+modB', 'Remove the last bar'),
+    ('modZ', 'Undo'),
+    ('Shift+modZ', 'Redo'),
+    ('?', 'Show or hide the shortcuts'),
+    ('Esc or modEnter', 'Done'),
+  ]) }}
+  {{ shortcuts('Only in a note staff', [
+    ('↑ ↓', 'Up or down a semitone'),
+    ('Alt+Shift+↑ ↓', 'Up or down a step in the key'),
+    ('mod↑ ↓', 'Up or down an octave'),
+    ('+', 'Sharp'),
+    ('-', 'Flat'),
+    ('=', 'Natural'),
+    ('mod5', 'Quintuplet'),
+    ('X', 'Flip the stem'),
+    ('modK', 'Write a chord above the note'),
+    ('Space or Tab', 'In the chord: on to the next note'),
+    ('Shift+Tab', 'In the chord: back to the note before'),
+    ('Enter', 'In the chord: done'),
+    ('Esc', 'In the chord: leave it as it was'),
+  ]) }}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  /* The same test as the editor's. */
+  if (/Mac|iPhone|iPad/.test(navigator.platform)) {
+    document.querySelectorAll('[data-mac]').forEach(el => { el.textContent = el.dataset.mac; });
+  }
+</script>
+{% endblock %}

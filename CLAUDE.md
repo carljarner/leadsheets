@@ -75,6 +75,7 @@ that depend on this one) is in `../CLAUDE.md`.
 | Lyrics editor and PDF | `lyrics.py`, `lyrics_pdf.py`, `static/lyrics-editor.js`, `lyrics-render.js`, `templates/lyrics_editor.html` | `lyrics.md` |
 | Arrangements (sheet music per song) | `arrangements.py`, `static/arrangements.js`, `templates/arrangements.html` | `arrangements.md` |
 | Members' accounts: login by mail, encryption, deleting, privacy, tests | `accounts.py`, `vault.py`, `mail.py`, `manage.py`, `routes/account.py`, `static/account.js`, `templates/account.html`, `_plain_page.html` and the pages that extend it, `privacy.html`, `scripts/backup-accounts`, `tests/` | `accounts.md` |
+| How it works (what each tab does, the shortcuts) | `routes/help.py`, `templates/how_it_works.html` | `how-it-works.md` |
 | Key helpers | `keys.py`, `static/keys.js` (the same helpers twice, keep them in step) | none |
 
 ## Hosting & data flow

@@ -143,7 +143,7 @@ async function devices() {
 async function pagesOfAMember() {
   const { page } = await device();
   await enter(page, 'eve@example.com', 'Eve'); await fill(page);
-  for (const path of ['/setlist', '/lyrics', '/repertoire', '/setlist/view#setlist-one', '/setlist/edit#setlist-one', '/setlist/live#setlist-one', '/draft#draft-one', '/draft?mode=edit#draft-one', '/lyrics/edit#lyrics-one', '/privacy']) {
+  for (const path of ['/setlist', '/lyrics', '/repertoire', '/setlist/view#setlist-one', '/setlist/edit#setlist-one', '/setlist/live#setlist-one', '/draft#draft-one', '/draft?mode=edit#draft-one', '/lyrics/edit#lyrics-one', '/how-it-works', '/privacy']) {
     await page.goto('about:blank'); await page.goto(B + path); await idle(page);
   }
   await page.goto(`${B}/draft?mode=edit#draft-one`); await idle(page);

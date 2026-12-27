@@ -13,7 +13,7 @@ from starlette.middleware.sessions import SessionMiddleware
 import accounts
 import mail
 from errors import NotFound, Refused
-from routes import account, api, arrangements, auth, gig, lyrics, me, repertoire, setlists, sheets, www
+from routes import account, api, arrangements, auth, gig, help, lyrics, me, repertoire, setlists, sheets, www
 from web import MAX_BODY, MEMBER_COOKIE, TOO_LARGE, is_admin, is_current, page, set_cookie
 
 
@@ -41,7 +41,7 @@ if accounts.on():
 
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 app.mount("/static", VersionedStaticFiles(directory="static"), name="static")
-for part in (auth, account, sheets, repertoire, lyrics, setlists, arrangements, me, gig, api, www):
+for part in (auth, account, sheets, repertoire, lyrics, setlists, arrangements, help, me, gig, api, www):
     app.include_router(part.router)
 
 

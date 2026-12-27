@@ -11,7 +11,7 @@ How the code works (internals, contracts, landmines) is in `CLAUDE.md` and
 `.claude/rules/`; this file is about what the site does and how it's run.
 
 The tabs are Setlist, Lyrics, Lead Sheets, Arrangements (admin only) and
-Repertoire. The **repertoire** is the list of songs you play, and the
+Repertoire, and for everyone but the admin How it works. The **repertoire** is the list of songs you play, and the
 other tabs mirror it: **Repertoire** (the songs that have one) and
 **Missing** (the songs that don't, each a link to make it). New songs are
 only added under Repertoire, so Lyrics and Lead Sheets have no **+**. Lyrics
@@ -82,6 +82,8 @@ which is only there when there are any.
   Everything else hangs on the repertoire, so removing a song (**×**) also
   deletes its lead sheet with your versions of it, its lyrics and its
   arrangements. It asks twice first.
+- **How it works** (`/how-it-works`, not for the admin): what each tab does, with
+  the lead sheet editor's keyboard shortcuts at the end.
 - **Making lead sheets** (from a song under **Missing**; the old `/new`
   redirects to Repertoire):
   - **Admin**: all sheets are in one place, the archive, from their first
