@@ -23,14 +23,18 @@
   {# A share link's pages (shared set) are the gig alone: no tabs, no login. #}
   <header class="topbar">
     <a href="{{ shared.base if shared else '/sheets' }}" class="topbar__brand">LEADSHEETS.DK</a>
-    {% if not shared and on_server %}
+    {% if not shared and member %}
+    {# A member logs out on the account page, which has Log out here instead. #}
+    <div class="topbar__account">
+      {% block account_button %}<a href="/account" class="button-link btn-small topbar__member" title="Your account">{{ member.username }}</a>{% endblock %}
+    </div>
+    {% elif not shared and on_server %}
     <form method="post" action="/logout" class="topbar__account">
-      {% if member %}<a href="/account" class="topbar__member" title="Your account">{{ member.username }}</a>
-      {% else %}<span class="topbar__role">Admin</span>{% endif %}
+      <span class="topbar__role">Admin</span>
       <button type="submit" class="btn-small">Log out</button>
     </form>
     {% elif not shared and accounts_on %}
-    <div class="topbar__account"><a href="/login" class="topbar__member">Log in</a></div>
+    <div class="topbar__account"><a href="/login" class="button-link btn-small">Log in</a></div>
     {% endif %}
   </header>
   {% endblock %}

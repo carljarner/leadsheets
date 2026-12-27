@@ -7,7 +7,7 @@
   <h1>{{ heading }}</h1>
   {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
   {% if danger %}<p>Everything in your account is deleted for good.</p>{% endif %}
-  <p class="muted">An email is on its way to <strong>{{ email }}</strong>. {{ 'Click the link in it, or type the code here.' if link_too else 'Type the code from it here.' }}</p>
+  <p class="muted">An email is on its way to<br /><strong>{{ email }}</strong><br />{{ 'Click the link in it, or type the code here.' if link_too else 'Type the code from it here.' }}</p>
   <input type="text" name="code" class="code-input" placeholder="123456" aria-label="Code" inputmode="numeric" autocomplete="one-time-code" maxlength="10" autofocus />
   <button type="submit" {% if danger %}class="danger"{% endif %}>{{ button }}</button>
 </form>

@@ -2,6 +2,9 @@
 {% block title %}Account{% endblock %}
 {% block head %}<meta name="robots" content="noindex, nofollow" />{% endblock %}
 {% block container_class %}container--account{% endblock %}
+{% block account_button %}
+<form method="post" action="/logout"><button type="submit" class="btn-small">Log out</button></form>
+{% endblock %}
 {% block content %}
 <h1>Account</h1>
 {% if notice %}<p class="account-notice" role="status">{{ notice }}</p>{% endif %}
@@ -30,21 +33,25 @@
 <div class="top-box top-box--backup account-box">
   <h2>Logged in</h2>
   <p class="muted">You stay logged in for {{ session_days }} days after your last visit, on each device. Lost one, or used someone else's? Log out everywhere, also here.</p>
-  <form method="post" action="/account/logout-everywhere" class="backup-actions account-form">
+  <form method="post" action="/account/logout-everywhere" class="account-form account-form--centered">
     <button type="submit" class="btn-small">Log out everywhere</button>
   </form>
 </div>
 
 <div class="top-box top-box--backup account-box">
-  <h2>Backup</h2>
-  <p class="muted">Your songs, lead sheets, lyrics and setlists are saved in your account ({{ '%.1f'|format(megabytes) }} of {{ most_megabytes }} MB). Export a copy of all of it, or import one.</p>
-  <div class="backup-actions">
-    <button type="button" id="backup-export" class="btn-small">Export backup</button>
-    <button type="button" id="backup-import" class="btn-small">Import</button>
-  </div>
+  <h2>Privacy</h2>
+  <p class="muted">What you save is stored encrypted, and never sold or given to anyone.</p>
+  <p class="muted"><a href="/privacy">How your data is handled</a></p>
 </div>
 
-<p class="muted"><a href="/privacy">How your data is handled</a></p>
+<div class="top-box top-box--backup account-box">
+  <h2>Backup</h2>
+  <p class="muted">Your songs, lead sheets, lyrics and setlists are saved in your account ({{ '%.1f'|format(megabytes) }} of {{ most_megabytes }} MB). Export a copy of all of it, or import one.</p>
+  <div class="backup-actions backup-actions--apart">
+    <button type="button" id="backup-import" class="btn-small">Import</button>
+    <button type="button" id="backup-export" class="btn-small">Export</button>
+  </div>
+</div>
 
 <div class="account-delete">
   {% if delete_error %}<p class="error" role="alert">{{ delete_error }}</p>{% endif %}

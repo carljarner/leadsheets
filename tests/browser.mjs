@@ -73,7 +73,7 @@ async function moving() {
   await page.evaluate(async () => { for (let i = 0; i < 40; i++) await leadsheetStore.save('repertoire', `song-n${i}`, { title: `Song ${i}`, artist: '', key: '' }); });
   await page.goto(`${B}/repertoire`); await idle(page); await shot(page, 'visitor');
   ok(await page.isVisible('text=make an account'), 'the Backup box suggests an account');
-  await page.click('.topbar__member'); await shot(page, 'login');
+  await page.click('.topbar >> text=Log in'); await shot(page, 'login');
   await page.fill('input[name=email]', 'nope'); await send(page, 'Send');
   ok(await page.isVisible('.error') && await page.inputValue('input[name=email]') === 'nope', 'a bad address is said on the page, and stays in the field');
   await page.fill('input[name=email]', 'Anna@example.com'); await send(page, 'Send'); await shot(page, 'code');
@@ -106,7 +106,8 @@ async function moving() {
   ok(await titles(page, 'sheets') === 'First song,First song' && await titles(page, 'setlists') === 'Wedding' && (await titles(page, 'repertoire')).split(',').length === 42, 'all of it is in the account');
   ok(await page.evaluate(async () => (await leadsheetStore.get('sheets', 'draft-two')).based_on.id === 'draft-one' && (await leadsheetStore.get('lyrics', 'lyrics-one')).blocks[0].runs[0].text === 'La la la'), 'whole, with versions and lyrics');
   await page.goto(`${B}/sheets`); await idle(page); await shot(page, 'member-sheets');
-  ok(!await page.locator('text=Export backup').count(), 'members have no Backup box on the pages');
+  ok(!await page.locator('#backup-export').count(), 'members have no Backup box on the pages');
+  ok((await page.textContent('.topbar__account')).trim() === 'Anna', 'only their name is in the corner');
 }
 
 // The same things on a computer and a phone, and deleting the account.
@@ -156,7 +157,7 @@ async function tabs() {
   await page.goto(`${B}/repertoire`); await idle(page);
   const field = page.locator('#repertoire-body tr:has(input) input[data-field=artist]').first();
   const tab = await ctx.newPage();
-  await tab.goto(`${B}/sheets`); await tab.click('text=Log out'); await idle(tab);
+  await tab.goto(`${B}/account`); await tab.click('.topbar >> text=Log out'); await idle(tab);
   await field.fill('Typed while logged out');
   await page.waitForSelector('.logged-out'); await shot(page, 'logged-out');
   ok(/logged out/.test(await page.textContent('.logged-out')) && await field.inputValue() === 'Typed while logged out', 'the page says it cannot save, and keeps what was typed');
@@ -166,7 +167,7 @@ async function tabs() {
   ok(!await page.locator('.logged-out').count(), 'back on it after logging in again, it saves by itself');
 
   // Someone else logs in here: this tab can't save into their account.
-  await tab.goto(`${B}/sheets`); await tab.click('text=Log out'); await idle(tab);
+  await tab.goto(`${B}/account`); await tab.click('.topbar >> text=Log out'); await idle(tab);
   await askFor(tab, 'bob@example.com'); await tab.fill('input[name=code]', codeFor('bob@example.com')); await send(tab, 'Log in');
   await tab.fill('input[name=username]', 'Bob'); await send(tab, 'Make account'); await tab.waitForURL(`${B}/sheets`); await idle(tab);
   await field.fill('For the wrong person');

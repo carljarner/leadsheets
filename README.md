@@ -56,8 +56,8 @@ which is only there when there are any.
   original's until you change them there, and a setlist with the version plays
   its lyrics. **Reset to original** undoes the changes. Versions are only made
   on the lead sheet (**Customize**).
-- **Lead Sheets** (`/sheets`): your sheets, with **Export backup** and
-  **Import**. A song under **Missing** opens a new sheet for it. A sheet
+- **Lead Sheets** (`/sheets`): your sheets, with **Export** and
+  **Import** for a backup. A song under **Missing** opens a new sheet for it. A sheet
   belongs to the song it was made for or added with (**Add from lead
   sheets**), or else to the one with the same title; lyrics work the same
   way. Open one to transpose it, follow its links and print it or save it as
@@ -112,7 +112,7 @@ two backends with the same methods:
   in they're asked whether to move what the browser holds to the account.
 - **Everyone else:** in their browser's localStorage. These don't sync between devices, and clearing site data deletes
   them. Safari also deletes them after 7 days of use without a visit.
-  **Export backup** and **Import** move them between browsers or restore
+  **Export** and **Import** (the Backup box) move them between browsers or restore
   them. Import merges by id, and of two copies the newer one wins.
 
 ### Accounts
@@ -126,9 +126,9 @@ Anyone can make one since 27 December 2026. (The code has accounts once
   login lasts 90 days from the last visit, on each device.
 - **Moving songs:** a browser that has songs from before is asked whether to
   move them to the account.
-- **The account page** (`/account`): change username or email address, log out
-  everywhere, Export backup and Import, and **Delete account**, which asks for a
-  code from a mail.
+- **The account page** (`/account`, the username in the top right corner): log
+  out, here or everywhere, change username or email address, Export and Import a
+  backup, and **Delete account**, which asks for a code from a mail.
 - **What Carl can see:** who has an account, when they last used it and how
   much space it takes. What they save is encrypted on the disk, and nothing on
   the site or the server shows it. The app has the key, so it isn't

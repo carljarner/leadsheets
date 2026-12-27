@@ -4,9 +4,8 @@
 <form method="post" action="/welcome">
   <h1>Pick a username</h1>
   {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
-  <p class="muted">Your account will be for <strong>{{ email }}</strong>. You can change both later.</p>
+  <p class="muted">Your account will be for<br /><strong>{{ email }}</strong><br />You can change both later.</p>
   <input type="text" name="username" value="{{ username or '' }}" placeholder="Username" aria-label="Username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="20" autofocus />
   <button type="submit">Make account</button>
 </form>
-<p class="muted">What you save is yours, and so is the responsibility for it. <a href="/privacy" target="_blank">How your data is handled</a></p>
 {% endblock %}

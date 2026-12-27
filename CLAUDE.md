@@ -174,5 +174,5 @@ minutes.
 ## Known issues
 
 - Visitors' sheets are only in their browser; Safari drops them after 7 days
-  without a visit. An account or Export backup / Import is the answer.
+  without a visit. An account or a backup (Export / Import) is the answer.
 - Last save wins everywhere; there is no conflict detection.

@@ -54,6 +54,7 @@
 }
 /* ---------- Topbar and tabs ---------- */
 .topbar__account {
+  display: flex;
   min-width: 0;
   margin-left: auto;
   flex-direction: row;
@@ -66,17 +67,19 @@
   text-transform: uppercase;
   letter-spacing: 0.08em;
 }
-/* A member's name, which opens their account, and "Log in". */
-.topbar__member {
-  color: var(--text);
-  font-size: 0.9rem;
-  text-decoration: none;
+/* Log in and Log out look the same, though one is a link and one a button. */
+.topbar__account button,
+.topbar__account .button-link.btn-small { padding: 0.3rem 0.8rem; font-size: 0.7rem; line-height: normal; }
+/* A member's name, which opens their account: as they wrote it, not in
+   capitals, and as tall as the other two. */
+.topbar__account .topbar__member.btn-small {
+  padding: 0.25rem 0.8rem;
+  font-size: 0.8rem;
+  letter-spacing: 0.02em;
+  text-transform: none;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
 }
-.topbar__member:hover { color: var(--accent-2); }
-.topbar__account button { flex: none; padding: 0.3rem 0.8rem; font-size: 0.7rem; }
 
 .main-nav {
   padding: 2rem 1.5rem 0;
@@ -367,6 +370,7 @@ input.top-box__search {
 .top-box--backup h2 { margin-bottom: 0.4rem; }
 .top-box--backup p { margin: 0 0 0.75rem; font-size: 0.82rem; }
 .backup-actions { display: flex; gap: 0.5rem; }
+.backup-actions--apart { justify-content: space-between; }
 .container--cards .top-box--backup { margin-top: 2.5rem; max-width: 520px; }
 
 /* ---------- Tables: the repertoire and the setlist editor ---------- */
@@ -455,6 +459,10 @@ table.setlist-table select option { background: var(--surface); color: var(--tex
 
 /* A member's: a sentence or two around the field (_plain_page.html). */
 .login-card--member { width: 340px; max-width: 100%; }
+/* As much room under the title as over it, also where there's no form, whose
+   gap is part of it. */
+.login-card--member h1 { margin-bottom: 1.35rem; }
+.login-card--member form h1 { margin-bottom: 0.6rem; }
 .login-card--member p { margin: 0; }
 .login-card--member form + p,
 .login-card--member p + p { margin-top: 1rem; }
@@ -469,8 +477,11 @@ table.setlist-table select option { background: var(--surface); color: var(--tex
 .container--account .account-box { margin: 0 0 1rem; max-width: none; }
 .account-box .error { margin: 0 0 0.75rem; }
 .account-box strong { color: var(--text); overflow-wrap: anywhere; }
-.account-form { flex-direction: row; align-items: center; gap: 0.5rem; }
-.account-form input { flex: 1; min-width: 0; max-width: 320px; border-radius: 6px; }
+.account-box p:last-child { margin-bottom: 0; }
+/* The field has no height of its own, so it gets the button's. */
+.account-form { flex-direction: row; align-items: stretch; gap: 0.5rem; }
+.account-form--centered { justify-content: center; }
+.account-form input { flex: 1; min-width: 0; max-width: 320px; padding: 0 0.7rem; font-size: 0.8rem; border-radius: 6px; }
 .account-notice { color: var(--accent-2); }
 .account-delete { margin: 2.5rem 0 1rem; text-align: center; }
 .account-delete .error { display: inline-block; }
