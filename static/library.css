@@ -375,6 +375,8 @@ input.top-box__search {
 .top-box--backup p { margin: 0 0 0.75rem; font-size: 0.82rem; }
 .backup-actions { display: flex; gap: 0.5rem; }
 .backup-actions--apart { justify-content: space-between; }
+/* The same width, whatever their labels. */
+.backup-actions--even > * { width: 7rem; text-align: center; }
 .container--cards .top-box--backup { margin-top: 2.5rem; max-width: 520px; }
 
 /* ---------- Tables: the repertoire and the setlist editor ---------- */

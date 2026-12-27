@@ -127,7 +127,8 @@ Anyone can make one since 27 December 2026. (The code has accounts once
   code, which work once, for 15 minutes. The first time they pick a username. A
   login lasts 90 days from the last visit, on each device.
 - **Moving songs:** a browser that has songs from before is asked whether to
-  move them to the account.
+  move them to the account. After Not now, the account page still offers it, or
+  to delete them from the browser.
 - **The account page** (`/account`, the username in the top right corner): log
   out, here or everywhere, change username or email address, Export and Import a
   backup, and **Delete account**, which asks for a code from a mail.

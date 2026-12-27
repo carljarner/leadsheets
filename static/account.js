@@ -1,6 +1,6 @@
 /* The account page (account.html), and the question after logging in
- * (move.html): moving what this browser holds from before to the account
- * (_move.html).
+ * (move.html): moving what this browser holds from before to the account, or
+ * deleting it (_move.html).
  */
 (function () {
   const store = window.leadsheetStore;
@@ -22,6 +22,7 @@
   const box = document.getElementById('move-box');
   const moveBtn = document.getElementById('move-ok');
   const later = document.getElementById('move-later');
+  const forgetBtn = document.getElementById('move-delete');
   const status = document.getElementById('move-status');
   function say(text, isError) {
     status.textContent = text;
@@ -42,6 +43,7 @@
     moving = true;
     moveBtn.disabled = true;
     if (later) later.hidden = true;
+    if (forgetBtn) forgetBtn.disabled = true;
     say('Moving…');
     try {
       const { left } = await store.moveFromBrowser((done, all) => say(`Moving ${done} of ${all}…`));
@@ -59,10 +61,35 @@
     }
     moveBtn.disabled = false;
     if (later) later.hidden = false;
+    if (forgetBtn) forgetBtn.disabled = false;
   });
   addEventListener('beforeunload', e => {
     if (moving) { e.preventDefault(); e.returnValue = ''; }
   });
+
+  /* ---------- Deleting them instead ---------- */
+  if (forgetBtn) {
+    const modal = document.getElementById('move-delete-modal');
+    const forgetOk = document.getElementById('move-delete-ok');
+    forgetBtn.addEventListener('click', async () => {
+      // Counted again: some may have been moved since the page was opened.
+      const what = amounts(await store.inBrowser());
+      if (!what) { box.hidden = true; return; }
+      document.getElementById('move-delete-text').textContent = `Delete ${what} from this browser?`;
+      modal.hidden = false;
+      forgetOk.focus();
+    });
+    forgetOk.addEventListener('click', async () => {
+      window.UI.closeModal(modal);
+      try {
+        await store.deleteFromBrowser();
+        box.hidden = true;
+        window.UI.toast('Deleted from this browser.');
+      } catch (err) {
+        window.UI.toast("Couldn't delete all of it. Try again.", true);
+      }
+    });
+  }
 
   /* ---------- Deleting the account ---------- */
   const deleteBtn = document.getElementById('account-delete');

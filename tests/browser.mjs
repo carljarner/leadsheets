@@ -112,6 +112,36 @@ async function moving() {
   ok((await page.textContent('.topbar__account')).trim() === 'Anna' && await page.isVisible('.account-head >> text=Log out'), 'also on the account page, which has Log out itself');
 }
 
+// Deleting what the browser holds instead of moving it.
+async function forgetting() {
+  const { page } = await device();
+  await page.goto(`${B}/sheets`); await idle(page); await fill(page);
+  await askFor(page, 'finn@example.com');
+  await page.fill('input[name=code]', codeFor('finn@example.com')); await send(page, 'Log in');
+  await page.fill('input[name=username]', 'Finn'); await send(page, 'Make account');
+  await page.waitForSelector('#move-box:not([hidden])');
+  const box = id => page.locator(id).boundingBox();
+  const [move, later] = [await box('#move-ok'), await box('#move-later')];
+  ok(move.width === later.width && move.height === later.height, `Move and Not now are the same size (${move.width}x${move.height}, ${later.width}x${later.height})`);
+  ok(!await page.locator('#move-delete').count(), 'the question after logging in has no Delete');
+  await page.click('#move-later'); await idle(page);
+  // One with the same id in the account, which must stay.
+  await page.evaluate(() => leadsheetStore.save('repertoire', 'song-one', { title: 'In the account', artist: '', key: '' }));
+  await page.goto(`${B}/account`); await page.waitForSelector('#move-box:not([hidden])'); await shot(page, 'account-delete-or-move');
+  const [left, right, all] = [await box('#move-delete'), await box('#move-ok'), await box('#move-box')];
+  ok(left.width === right.width && left.y === right.y && left.x - all.x < 40 && all.x + all.width - right.x - right.width < 40, 'Delete is in the left corner and Move in the right, the same width');
+  const held = () => page.evaluate(() => Object.keys(localStorage).filter(k => /^leadsheets:(song|draft|setlist|lyric):/.test(k)).length);
+  await page.click('#move-delete'); await shot(page, 'account-delete-from-browser');
+  ok(await page.textContent('#move-delete-text') === 'Delete 2 songs, 2 lead sheets, 1 set of lyrics and 1 setlist from this browser?', 'it asks first, and says what');
+  await page.click('#move-delete-modal .modal-cancel');
+  ok(await held() === 6 && await page.isVisible('#move-box'), 'Cancel deletes nothing');
+  await page.click('#move-delete'); await page.click('#move-delete-ok'); await page.waitForSelector('.toast--visible');
+  ok(await held() === 0 && await page.isHidden('#move-box'), 'then it is all gone from the browser, and so is the section');
+  await page.reload(); await idle(page);
+  ok(await page.isHidden('#move-box'), 'also after a reload');
+  ok(await titles(page, 'repertoire') === 'In the account', 'what is in the account is still there');
+}
+
 // The same things on a computer and a phone, and deleting the account.
 async function devices() {
   const { page } = await device();
@@ -194,7 +224,7 @@ async function others() {
 }
 
 try {
-  await Promise.all([moving(), devices(), pagesOfAMember(), tabs(), others()]);
+  await Promise.all([moving(), forgetting(), devices(), pagesOfAMember(), tabs(), others()]);
 } catch (err) { ok(false, err.message.split('\n').slice(0, 4).join(' ') + (err.stack.match(/browser\.mjs:\d+/) || [''])[0]); }
 ok(!errors.length, `no script errors: ${errors.join(' | ')}`);
 ok(!/Traceback/.test(fs.readFileSync(`${TMP}/app.err`, 'utf8')), 'the app logged no errors');

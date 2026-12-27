@@ -352,6 +352,14 @@
     return { left };
   }
 
+  // The other answer: they're nobody's, or not wanted. What's in the account
+  // isn't touched, also where it has the same id.
+  async function deleteFromBrowser() {
+    for (const kind of KIND_NAMES) {
+      for (const entry of await browser.list(kind)) await browser.remove(kind, entry.id);
+    }
+  }
+
   // Versions whose original is gone -- deleted from the archive, or one of
   // the user's own sheets deleted -- become sheets of their own. Stored with
   // their timestamps: it isn't an edit. Without archiveIds only the user's
@@ -425,13 +433,15 @@
     async forgetLostOriginals(archiveIds) { await ready; return forgetLostOriginals(archiveIds); },
 
     // How many records of each kind this browser holds, wherever the user's
-    // own are: { sheets: 3, ... }. For moving them to an account.
+    // own are: { sheets: 3, ... }. For moving them to an account, or
+    // deleting them.
     async inBrowser() {
       const counts = {};
       for (const kind of KIND_NAMES) counts[kind] = (await browser.list(kind)).length;
       return counts;
     },
     moveFromBrowser,
+    deleteFromBrowser,
 
     // Everything, as one object for a backup file.
     async exportAll() { await ready; return exportFrom(backend); },

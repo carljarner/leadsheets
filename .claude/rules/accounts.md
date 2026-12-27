@@ -81,7 +81,9 @@ paths:
   `static/account.js` at `/account/move` and `/account`) is never done unasked:
   they may be somebody else's who uses the computer. A record is removed from
   the browser only once it has been read back from the server. What others
-  point at goes first (`mergeInto`), since it can stop halfway.
+  point at goes first (`mergeInto`), since it can stop halfway. `/account` can
+  also delete them from the browser (`store.deleteFromBrowser`), after a
+  question, since there's no other copy.
 - `templates/privacy.html` says what is stored, by whom and for how long. When
   any of that changes, change it too.
 - The words: people with an account are "members" in the code. Don't say "the
