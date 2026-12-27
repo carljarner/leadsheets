@@ -153,8 +153,10 @@ account.
    `mail.leadsheets.dk` under Transactional Email, and put the DNS records it
    lists (SPF, DKIM, DMARC, MX) at Simply.com. Make an API key that may only send
    mail in that project.
-2. **Mail to kontakt@leadsheets.dk:** a forwarding service, whose MX records go on
-   `leadsheets.dk` itself. The privacy page names the address.
+2. **Mail to kontakt@leadsheets.dk:** Forward Email passes it on, as on
+   jamesband.dk. The DNS records go on `leadsheets.dk` itself: MX
+   `mx1.forwardemail.net` and `mx2.forwardemail.net`, and a TXT
+   `forward-email=kontakt:<your address>`. The privacy page names both.
 3. **Backup** (before anyone signs up, or their data ends up in the backups that
    are kept for a year):
    - Add `--exclude /srv/leadsheets/data/accounts` to
@@ -183,6 +185,14 @@ cd /tmp/restore/srv/leadsheets/data/accounts && mv accounts.copy.db accounts.db
 Put the folder back at `/srv/leadsheets/data/accounts` and start the app. It
 deletes the accounts again that were deleted since the backup. `manage.py check`
 says whether everything can be opened.
+
+**A new mail key every year.** Scaleway's keys last a year at most, and this one
+was made on 27 December 2026. When it runs out, no mail is sent: nobody can log
+in or sign up (those already logged in don't notice), and the app's log says
+`A mail couldn't be sent: 401` or `403`. Before then, in early December, make a new
+key for the application `leadsheets` in Scaleway (IAM & API keys → API keys),
+put its secret key in `MAIL_API_KEY` in Coolify and redeploy, log in once to see
+that the mail comes, and delete the old key.
 
 **If data gets out** that shouldn't have, Datatilsynet has to be told within 72
 hours if it's a risk to anyone, and in serious cases so do they.
@@ -253,7 +263,7 @@ Only for accounts (all of them when `DATA_KEY` is set, except as noted):
 | `DATA_KEY` | Encrypts what members save. 64 hexadecimal characters: `python3 -c "import secrets; print(secrets.token_hex(32))"`. Never change it, and never lose it |
 | `SIGNUPS` | Who can make an account: `off` (the default), `invite` or `open` |
 | `INVITE_CODE` | For `invite`: a random code, or several separated by commas: `python3 -c "import secrets; print(secrets.token_urlsafe(12))"` |
-| `MAIL_API_KEY` | The secret key of a Scaleway API key |
+| `MAIL_API_KEY` | The secret key of a Scaleway API key. It runs out after a year (see above) |
 | `MAIL_PROJECT_ID` | The Scaleway project the mail domain is in |
 | `MAIL_FROM` | Optional. The sender, `login@mail.leadsheets.dk` by default |
 | `SITE_URL` | Optional. Where links in mails lead, `https://leadsheets.dk` by default. Set it to try accounts out locally |
