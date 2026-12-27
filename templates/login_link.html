@@ -1,0 +1,10 @@
+{% extends "_plain_page.html" %}
+{% block title %}Log in{% endblock %}
+{% block card %}
+<form method="post" action="/login/link/{{ link }}">
+  <h1>{{ 'Sign up' if new else 'Log in' }}</h1>
+  <p class="muted">as <strong>{{ email }}</strong></p>
+  <button type="submit" autofocus>{{ 'Go on' if new else 'Log in' }}</button>
+</form>
+<p class="muted">Not your address? Then close this page.</p>
+{% endblock %}

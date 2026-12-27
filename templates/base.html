@@ -23,11 +23,14 @@
   {# A share link's pages (shared set) are the gig alone: no tabs, no login. #}
   <header class="topbar">
     <a href="{{ shared.base if shared else '/sheets' }}" class="topbar__brand">LEADSHEETS.DK</a>
-    {% if not shared and role == 'admin' %}
+    {% if not shared and on_server %}
     <form method="post" action="/logout" class="topbar__account">
-      <span class="topbar__role">Admin</span>
+      {% if member %}<a href="/account" class="topbar__member" title="Your account">{{ member.username }}</a>
+      {% else %}<span class="topbar__role">Admin</span>{% endif %}
       <button type="submit" class="btn-small">Log out</button>
     </form>
+    {% elif not shared and accounts_on %}
+    <div class="topbar__account"><a href="/login" class="topbar__member">Log in</a></div>
     {% endif %}
   </header>
   {% endblock %}
@@ -77,6 +80,7 @@
      is what the page would ask for right away. The admin has the archive too. #}
   <script>
     window.LEADSHEETS_SERVER_STORE = {{ (mine or {})|tojson }};
+    window.LEADSHEETS_OWNER = {{ owner|tojson }};
     window.LEADSHEETS_HAS_ARCHIVE = {{ (role == 'admin')|tojson }};
   </script>
   {% endif %}

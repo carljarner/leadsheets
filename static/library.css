@@ -54,6 +54,7 @@
 }
 /* ---------- Topbar and tabs ---------- */
 .topbar__account {
+  min-width: 0;
   margin-left: auto;
   flex-direction: row;
   align-items: center;
@@ -65,7 +66,17 @@
   text-transform: uppercase;
   letter-spacing: 0.08em;
 }
-.topbar__account button { padding: 0.3rem 0.8rem; font-size: 0.7rem; }
+/* A member's name, which opens their account, and "Log in". */
+.topbar__member {
+  color: var(--text);
+  font-size: 0.9rem;
+  text-decoration: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.topbar__member:hover { color: var(--accent-2); }
+.topbar__account button { flex: none; padding: 0.3rem 0.8rem; font-size: 0.7rem; }
 
 .main-nav {
   padding: 2rem 1.5rem 0;
@@ -441,6 +452,44 @@ table.setlist-table select option { background: var(--surface); color: var(--tex
 .login-card h1 { margin-top: 0; font-size: 1.6rem; }
 .login-card form { gap: 0.75rem; }
 .login-card input { border-radius: 6px; }
+
+/* A member's: a sentence or two around the field (_plain_page.html). */
+.login-card--member { width: 340px; max-width: 100%; }
+.login-card--member p { margin: 0; }
+.login-card--member form + p,
+.login-card--member p + p { margin-top: 1rem; }
+.login-card--member h1 + p:not(.error) { margin-bottom: 0.25rem; }
+.login-card--member strong { color: var(--text); overflow-wrap: anywhere; }
+.login-card--member .backup-actions { justify-content: center; margin-top: 1.25rem; }
+.login-card input.code-input { text-align: center; font-size: 1.3rem; letter-spacing: 0.2em; }
+.code-input::placeholder { color: var(--text-dim); opacity: 0.4; }
+
+/* ---------- Account (account.html) and privacy ---------- */
+.container--account { max-width: 620px; padding-top: 0; }
+.container--account .account-box { margin: 0 0 1rem; max-width: none; }
+.account-box .error { margin: 0 0 0.75rem; }
+.account-box strong { color: var(--text); overflow-wrap: anywhere; }
+.account-form { flex-direction: row; align-items: center; gap: 0.5rem; }
+.account-form input { flex: 1; min-width: 0; max-width: 320px; border-radius: 6px; }
+.account-notice { color: var(--accent-2); }
+.account-delete { margin: 2.5rem 0 1rem; text-align: center; }
+.account-delete .error { display: inline-block; }
+.container--privacy { max-width: 680px; }
+.container--privacy h2 { margin: 2rem 0 0.5rem; font-size: 1.2rem; }
+.container--privacy li { margin-bottom: 0.4rem; }
+
+/* What a page can't save because of (static/user-store.js). */
+.logged-out {
+  position: sticky;
+  top: 0;
+  z-index: 90;
+  padding: 0.6rem 1.5rem;
+  background: var(--accent);
+  color: #12130f;
+  font-size: 0.9rem;
+  text-align: center;
+}
+.logged-out a { color: inherit; font-weight: 600; }
 
 /* ---------- A dead link (not_found.html) ---------- */
 .not-found {

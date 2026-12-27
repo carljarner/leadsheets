@@ -1,0 +1,28 @@
+{% extends "_plain_page.html" %}
+{# After logging in (routes/account.py, _logged_in). #}
+{% block title %}Move your songs{% endblock %}
+{% block head %}
+{{ super() }}
+<script>
+  // Most have nothing in the browser and go straight on.
+  (function () {
+    let anything = false;
+    try {
+      anything = ['drafts', 'setlists', 'repertoire', 'lyrics']
+        .some(index => (JSON.parse(localStorage.getItem(`leadsheets:${index}`)) || []).length)
+        // The single setlist from before there were several.
+        || !!localStorage.getItem('leadsheets:setlist');
+    } catch (err) { /* storage blocked: then there's nothing to move */ }
+    if (!anything) location.replace('/sheets');
+  })();
+</script>
+{% endblock %}
+{% block card %}
+{% set not_now = '/sheets' %}
+{% include "_move.html" %}
+{% endblock %}
+{% block scripts %}
+<script src="{{ static('ui.js') }}"></script>
+<script src="{{ static('user-store.js') }}"></script>
+<script src="{{ static('account.js') }}"></script>
+{% endblock %}

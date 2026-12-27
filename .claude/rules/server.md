@@ -38,9 +38,9 @@ paths:
   sessions count as none.) Guards: `is_admin`, `require_view` (the archive and
   Arrangements: **404** to anyone else, so what's there can't be probed) and
   `require_admin` (403, for writes to the archive).
-- **Owner**: `web.owner(request)` says whose folder under `users/` the
-  request is about, or None for a visitor. It's only the admin's until there
-  are accounts. `/me` asks for that (`require_owner`), and touches
+- **Owner**: `web.owner(request)` says whose own things the request is about
+  (`user_store.py`): `ADMIN`, a member's account id (`web.member`, see
+  `accounts.md`), or None for a visitor. `/me` asks for that (`require_owner`), and touches
   arrangements and share links only when the owner is the admin (see
   `user-store.md`).
 - **Limits** (`limits.py`): `Limit(most, seconds)` counts attempts per name,
@@ -74,6 +74,9 @@ paths:
   person). Data reads (`fresh_json`) and every page an owner
   gets send `Cache-Control: no-store`: those pages have data in them, and
   Back must not show a kept copy from before a change.
+- **Refused at the door** (`app._refusal`): anything but reading that comes
+  from another site (`Sec-Fetch-Site`), and too large bodies from anyone but
+  the admin.
 - **Headers** (`app.add_headers`): `nosniff`, HSTS over https, and
   `frame-ancestors 'self'`, so no other site can show a page in a frame.
   Only `/from-www` sets its own.

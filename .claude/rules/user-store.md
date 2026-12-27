@@ -18,9 +18,11 @@ Promise, so pages don't care which they get.
   visitors lose their sheets (there's no other copy). Schema changes go
   through `migrate()` and `leadsheets:store-version`.
 - **Server backend** (when `base.html` sets
-  `window.LEADSHEETS_SERVER_STORE`, for whoever `web.owner` names, today only
-  the admin): `/me/<kind>/<id>` (GET/PUT/DELETE) → `user_store.py` →
-  `DATA_DIR/users/<owner>/<kind>/<id>.json`. The admin's first visit after
+  `window.LEADSHEETS_SERVER_STORE`, for whoever `web.owner` names):
+  `/me/<kind>/<id>` (GET/PUT/DELETE) → `user_store.py` →
+  `DATA_DIR/users/admin/<kind>/<id>.json`, or for a member a sealed file in
+  `DATA_DIR/accounts/` (`accounts.md`, also for whose page it is and what
+  happens when the login ends). The admin's first visit after
   logging in uploads what the browser held, once
   (`leadsheets:uploaded-to-server`).
 - **`store.onServer` or `store.hasArchive`?** The first is where the user's own
@@ -46,7 +48,7 @@ Promise, so pages don't care which they get.
 - Records have a random id (`newId`) and `updated_at`/`created_at`, stamped
   by the store. Import merges by id, the newer `updated_at` winning
   (`mergeInto`); `?keep_times=1` keeps a record's own times when copying.
-  This is also how friend accounts will upload browsers later: keep it.
+  This is also how a browser's things are moved to an account: keep it.
 - **`forgetLostOriginals(archiveIds)`** turns a version whose original is
   gone into a sheet of its own (drops `based_on`). Always pass the whole
   archive the user can see: a partial list would cut real versions loose.

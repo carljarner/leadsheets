@@ -104,6 +104,7 @@
     let timer = null;
     let inFlight = null;
     let again = false;
+    let failed = false;
 
     function schedule() {
       clearTimeout(timer);
@@ -128,6 +129,7 @@
             return;
           }
           last = body;
+          failed = false;
           if (opts.saved) await opts.saved(resp, body);
           status(snapshot() === body ? 'Saved' : '', false);
         } catch (err) {
@@ -141,6 +143,7 @@
     }
 
     function fail(message, refused) {
+      failed = !refused;
       if (retry && !refused) {
         status("Couldn't save. Trying again…", true);
         timer = setTimeout(save, retry);
@@ -160,6 +163,8 @@
       save(true);
     }
     addEventListener('pagehide', saveOnLeave);
+    // Back from logging in again in another tab, or online again.
+    addEventListener('focus', () => { if (failed) save(); });
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'hidden') saveOnLeave();
     });

@@ -1,8 +1,9 @@
 # leadsheets.dk
 
 A lead sheet editor and setlist tool, split out of the James Band intern
-app. The tool is public and needs no login. The archive of sheets is
-private: only the admin sees it. The admin logs in at `/login`, which
+app. The tool is public and needs no login, but people can make an account to
+have their things on every device (see "Accounts"). The archive of sheets is
+private: only the admin sees it. The admin logs in at `/login/admin`, which
 nothing links to. After 10 wrong passwords from the same IP address it
 refuses every login from there for 15 minutes.
 
@@ -107,14 +108,84 @@ two backends with the same methods:
   (`user_store.py`, served at `/me/<kind>/<id>`), so they're the same on
   every device. The first visit after logging in copies up whatever that
   browser held.
-- **Everyone else:** in their browser's localStorage, since they have no
-  accounts. These don't sync between devices, and clearing site data deletes
+- **Members:** on the server too, encrypted (see "Accounts"). After logging
+  in they're asked whether to move what the browser holds to the account.
+- **Everyone else:** in their browser's localStorage. These don't sync between devices, and clearing site data deletes
   them. Safari also deletes them after 7 days of use without a visit.
   **Export backup** and **Import** move them between browsers or restore
   them. Import merges by id, and of two copies the newer one wins.
 
-Every record has a random id and `updated_at`, so giving visitors accounts
-later means a folder per user and the same merge to upload their browsers.
+### Accounts
+
+There are accounts once `DATA_KEY` is set. Until then nothing about them shows.
+
+- **Logging in and signing up** is the same page, `/login`. There are no
+  passwords: people type their email and get a mail with a link and a 6-digit
+  code, which work once, for 15 minutes. The first time they pick a username. A
+  login lasts 90 days from the last visit, on each device.
+- **Moving songs:** a browser that has songs from before is asked whether to
+  move them to the account.
+- **The account page** (`/account`): change username or email address, log out
+  everywhere, Export backup and Import, and **Delete account**, which asks for a
+  code from a mail.
+- **What Carl can see:** who has an account, when they last used it and how
+  much space it takes. What they save is encrypted on the disk, and nothing on
+  the site or the server shows it. The app has the key, so it isn't
+  impossible, and the privacy page (`/privacy`) says so.
+- Members don't have Arrangements or share links, and don't see the archive.
+
+**On the server** (`ssh web-1`), in the app's container:
+
+```bash
+app=$(docker ps -q --filter label=caddy_0=https://leadsheets.dk)
+docker exec -it $app python manage.py accounts                    # who, and how much space
+docker exec -it $app python manage.py delete anna@example.com
+docker exec -it $app python manage.py email anna@example.com new@example.com
+docker exec -it $app python manage.py check                       # can every record be opened?
+```
+
+Only change someone's address when you're sure who they are: it gives away the
+account.
+
+**Turning it on**
+
+1. **Scaleway:** make an account and a project, add the domain
+   `mail.leadsheets.dk` under Transactional Email, and put the DNS records it
+   lists (SPF, DKIM, DMARC, MX) at Simply.com. Make an API key that may only send
+   mail in that project.
+2. **Mail to kontakt@leadsheets.dk:** a forwarding service, whose MX records go on
+   `leadsheets.dk` itself. The privacy page names the address.
+3. **Backup** (before anyone signs up, or their data ends up in the backups that
+   are kept for a year):
+   - Add `--exclude /srv/leadsheets/data/accounts` to
+     `/usr/local/bin/backup-srv`.
+   - Copy `scripts/backup-accounts` to `/usr/local/bin/`, and make
+     `/root/.restic-accounts-env` (mode 600) with a `RESTIC_REPOSITORY` of its
+     own and a `RESTIC_PASSWORD`. Run `restic init` once, and the script nightly
+     from `/etc/cron.d`.
+4. **Coolify:** set the variables below, all at once. The app doesn't start when
+   one is missing, and then the version before goes on running.
+5. Put `DATA_KEY` and the new `RESTIC_PASSWORD` in the password manager. **Without
+   `DATA_KEY` every member's songs are lost for good**, also in the backups.
+
+`SIGNUPS=invite` with an `INVITE_CODE` lets in those who are sent
+`https://leadsheets.dk/login?invite=<code>`. A new code stops the old link.
+`SIGNUPS=off` stops new accounts, and those there are go on working.
+
+**Restoring the accounts:** stop the app, then
+
+```bash
+. /root/.restic-accounts-env
+restic restore latest --target /tmp/restore
+cd /tmp/restore/srv/leadsheets/data/accounts && mv accounts.copy.db accounts.db
+```
+
+Put the folder back at `/srv/leadsheets/data/accounts` and start the app. It
+deletes the accounts again that were deleted since the backup. `manage.py check`
+says whether everything can be opened.
+
+**If data gets out** that shouldn't have, Datatilsynet has to be told within 72
+hours if it's a risk to anyone, and in serious cases so do they.
 
 ### www.leadsheets.dk
 
@@ -174,6 +245,25 @@ the files themselves. The ids match the James Band intern app's.
 | `API_TOKEN` | Tokens for the read API, comma-separated, one per consumer |
 | `DATA_DIR` | `/data` in production. Defaults to `./data` |
 | `SECURE_COOKIES` | `1` in production (HTTPS-only session cookie) |
+
+Only for accounts (all of them when `DATA_KEY` is set, except as noted):
+
+| Variable | |
+|---|---|
+| `DATA_KEY` | Encrypts what members save. 64 hexadecimal characters: `python3 -c "import secrets; print(secrets.token_hex(32))"`. Never change it, and never lose it |
+| `SIGNUPS` | Who can make an account: `off` (the default), `invite` or `open` |
+| `INVITE_CODE` | For `invite`: a random code, or several separated by commas: `python3 -c "import secrets; print(secrets.token_urlsafe(12))"` |
+| `MAIL_API_KEY` | The secret key of a Scaleway API key |
+| `MAIL_PROJECT_ID` | The Scaleway project the mail domain is in |
+| `MAIL_FROM` | Optional. The sender, `login@mail.leadsheets.dk` by default |
+| `SITE_URL` | Optional. Where links in mails lead, `https://leadsheets.dk` by default. Set it to try accounts out locally |
+
+## Tests
+
+`tests/run.sh` tests the accounts: that nobody gets at anybody else's things,
+the login mails, limits, deleting, and the pages in a browser. It uses made up
+data and sends no mail. The rest of the site has no tests; the `verify` skill
+says how to check it.
 
 ## Local development
 

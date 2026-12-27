@@ -1,0 +1,17 @@
+{% extends "_plain_page.html" %}
+{# Types the code from a mail: to log in, to change address or to delete the
+   account (routes/account.py). `back` is (label, address). #}
+{% block title %}{{ heading }}{% endblock %}
+{% block card %}
+<form method="post" action="{{ action }}">
+  <h1>{{ heading }}</h1>
+  {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+  {% if danger %}<p>Everything in your account is deleted for good.</p>{% endif %}
+  <p class="muted">An email is on its way to <strong>{{ email }}</strong>. {{ 'Click the link in it, or type the code here.' if link_too else 'Type the code from it here.' }}</p>
+  <input type="text" name="code" class="code-input" placeholder="123456" aria-label="Code" inputmode="numeric" autocomplete="one-time-code" maxlength="10" autofocus />
+  <button type="submit" {% if danger %}class="danger"{% endif %}>{{ button }}</button>
+</form>
+<p class="muted">It works for {{ minutes }} minutes. No email? Look in your spam folder too.</p>
+{% if note %}<p class="muted">{{ note }}</p>{% endif %}
+<p class="muted"><a href="{{ back[1] }}">{{ back[0] }}</a></p>
+{% endblock %}

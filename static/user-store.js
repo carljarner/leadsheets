@@ -13,15 +13,16 @@
  *   lyrics   -- { title, artist, key, blocks } (lyrics.py). Those changed for a
  *               version of a sheet have the version's id (Library.lyricsOfSheet)
  *
- * Visitors keep them in this browser's localStorage. The admin keeps them on
- * the server (/me/<kind>/<id>, see user_store.py), so they're the same on
- * every device; base.html sets window.LEADSHEETS_SERVER_STORE for whoever has
- * their things there, with the lists the page starts by reading, so it needn't
- * fetch them. The admin has the archive too (LEADSHEETS_HAS_ARCHIVE).
+ * Visitors keep them in this browser's localStorage. Members and the admin
+ * keep them on the server (/me/<kind>/<id>, see user_store.py), so they're the
+ * same on every device; base.html sets window.LEADSHEETS_SERVER_STORE for whoever
+ * has their things there, with the lists the page starts by reading, so it
+ * needn't fetch them, and LEADSHEETS_OWNER, whose they are. The admin has the
+ * archive too (LEADSHEETS_HAS_ARCHIVE).
  * Both backends have the same methods and every method returns a Promise,
  * so the pages don't care which one they get. Records carry a random id and
  * updated_at, which is all that merging (Import, or the admin's first visit
- * uploading what this browser holds) needs.
+ * uploading what this browser holds, or a member moving it) needs.
  *
  * In the browser, each record is one entry ("leadsheets:draft:<id>",
  * "leadsheets:setlist:<id>") plus an index per kind for the lists
@@ -153,20 +154,66 @@
         localStorage.removeItem(k.prefix + id);
         write(k.index, listSync(kind).filter(d => d.id !== id));
       },
+      // Removes a record that has been copied somewhere else, unless it was
+      // changed since (in another tab).
+      async removeCopied(kind, doc) {
+        const now = read(kindOf(kind).prefix + doc.id);
+        if (now && now.updated_at !== doc.updated_at) return false;
+        await this.remove(kind, doc.id);
+        return true;
+      },
     };
   })();
 
   /* ---------- On the server ---------- */
   const server = (function () {
     const url = (kind, id, query = '') => `/me/${kind}${id ? '/' + encodeURIComponent(id) : ''}${query}`;
+    // Every request says whose page this is. The server refuses it when
+    // someone else has logged in since, in another tab: what's on this page
+    // isn't theirs.
+    const ask = (address, options = {}) => fetch(address, Object.assign({}, options, {
+      headers: Object.assign({ 'X-Leadsheets-User': window.LEADSHEETS_OWNER || '' }, options.headers),
+    }));
     async function check(resp) {
-      if (!resp.ok) throw new Error((await resp.text()) || `Server error ${resp.status}`);
-      return resp;
+      if (resp.ok) { showLoggedOut(null); return resp; }
+      const text = await resp.text();
+      if (resp.status === 403 || resp.status === 409) showLoggedOut(resp.status);
+      throw Object.assign(new Error(messageIn(text) || `Server error ${resp.status}`), { status: resp.status });
     }
-    const getJson = async address => (await check(await fetch(address))).json();
+    // Some answers are the message itself, others { detail: message }.
+    function messageIn(text) {
+      try { return JSON.parse(text).detail || text; } catch (err) { return text; }
+    }
+
+    // Logged out in another tab, or after a long time: what's on the page is
+    // still there, but can't be saved until they're back. Said at the top of
+    // whatever page it is, until something is saved again.
+    let bar = null;
+    function showLoggedOut(status) {
+      if (!status) { if (bar) bar.remove(); bar = null; return; }
+      if (bar) return;
+      bar = document.createElement('div');
+      bar.className = 'logged-out no-print';
+      bar.setAttribute('role', 'alert');
+      const link = document.createElement('a');
+      if (status === 403) {
+        link.href = window.LEADSHEETS_OWNER === 'admin' ? '/login/admin' : '/login';
+        link.target = '_blank';
+        link.textContent = 'Log in in another tab';
+        bar.append("You've been logged out, so this page can't save. ", link, ', then come back here.');
+      } else {
+        link.href = location.href;
+        link.textContent = 'Reload the page';
+        link.addEventListener('click', e => { e.preventDefault(); location.reload(); });
+        bar.append('Someone else is logged in here now, so this page can\'t save. ', link, ' to go on.');
+      }
+      document.body.prepend(bar);
+    }
+
+    const getJson = async address => (await check(await ask(address))).json();
     function putJson(kind, doc, query, keepalive = false) {
       noteChange();
-      return fetch(url(kind, doc.id, query), {
+      return ask(url(kind, doc.id, query), {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(doc),
@@ -207,7 +254,7 @@
       async get(kind, id) {
         const setlists = kind === 'setlists' && takeFromPage(kind);
         if (setlists) return setlists.find(doc => doc.id === id) || null;
-        const resp = await fetch(url(kind, id));
+        const resp = await ask(url(kind, id));
         if (resp.status === 404) return null;
         return (await check(resp)).json();
       },
@@ -215,7 +262,7 @@
       async putAsIs(kind, doc) { return putJson(kind, doc, '?keep_times=1'); },
       async remove(kind, id) {
         noteChange();
-        const resp = await fetch(url(kind, id), { method: 'DELETE' });
+        const resp = await ask(url(kind, id), { method: 'DELETE' });
         if (resp.status !== 404) await check(resp);
       },
     };
@@ -228,19 +275,35 @@
   const backend = onServer ? server : browser;
 
   // Merges records in: matched by id, and of two copies the newer
-  // updated_at wins. Returns how many were added or updated.
-  async function mergeInto(target, data) {
+  // updated_at wins. Returns how many were added or updated. With `skip`, a
+  // record the server says it can't store is given to that and left out
+  // instead of stopping the rest.
+  async function mergeInto(target, data, { progress, skip } = {}) {
+    // What others point at goes first (a song at its lyrics, a version at its
+    // original): a page that finds the other end missing takes it for deleted,
+    // and this can stop halfway.
+    const ORDER = ['sheets', 'lyrics', 'repertoire', 'setlists'];
     let changed = 0;
-    for (const kind of KIND_NAMES) {
-      const docs = Array.isArray(data[kind]) ? data[kind] : [];
+    let done = 0;
+    const all = KIND_NAMES.reduce((n, kind) => n + (Array.isArray(data[kind]) ? data[kind].length : 0), 0);
+    for (const kind of ORDER) {
+      const docs = Array.isArray(data[kind]) ? [...data[kind]] : [];
       if (!docs.length) continue;
+      if (kind === 'sheets') docs.sort((a, b) => !!(a && a.based_on) - !!(b && b.based_on));
       const have = new Map((await target.list(kind)).map(entry => [entry.id, entry]));
       for (const doc of docs) {
+        if (progress) progress(++done, all);
         if (!doc || typeof doc.id !== 'string' || !doc.id) continue;
         const existing = have.get(doc.id);
         if (existing && String(existing.updated_at || '') >= String(doc.updated_at || '')) continue;
-        await target.putAsIs(kind, doc);
-        changed++;
+        try {
+          await target.putAsIs(kind, doc);
+          changed++;
+        } catch (err) {
+          // 400: it can't be stored as it is. 404: its id can't be one.
+          if (!skip || ![400, 404].includes(err.status)) throw err;
+          skip(kind, doc);
+        }
       }
     }
     return changed;
@@ -263,6 +326,31 @@
     } catch (err) { /* storage blocked or the server failed: try again next time */ }
   }
   const ready = hasArchive ? uploadBrowserRecords() : Promise.resolve();
+
+  // A member's browser may hold songs from before they had an account, or
+  // someone else's, who uses the same computer. So it's never done unasked
+  // (static/account.js asks). Each record is only removed here once it has
+  // been read back from the server, since there's no other copy. Returns how
+  // many are still in the browser.
+  async function moveFromBrowser(progress) {
+    const data = await exportFrom(browser);
+    await mergeInto(server, data, { progress, skip() {} });
+    const LONG = { sheets: 'elements', lyrics: 'blocks', setlists: 'rows' };
+    let left = 0;
+    for (const kind of KIND_NAMES) {
+      if (!data[kind].length) continue;
+      const stored = new Map((await server.all(kind)).map(doc => [doc.id, doc]));
+      for (const doc of data[kind]) {
+        const copy = stored.get(doc.id);
+        const field = LONG[kind];
+        const isThere = copy && (String(copy.updated_at) > String(doc.updated_at || '')
+          || (String(copy.updated_at) === String(doc.updated_at)
+            && (!field || (copy[field] || []).length === (doc[field] || []).length)));
+        if (!isThere || !await browser.removeCopied(kind, doc)) left++;
+      }
+    }
+    return { left };
+  }
 
   // Versions whose original is gone -- deleted from the archive, or one of
   // the user's own sheets deleted -- become sheets of their own. Stored with
@@ -336,6 +424,15 @@
     // Call with the archive's sheet ids, on a page that has them.
     async forgetLostOriginals(archiveIds) { await ready; return forgetLostOriginals(archiveIds); },
 
+    // How many records of each kind this browser holds, wherever the user's
+    // own are: { sheets: 3, ... }. For moving them to an account.
+    async inBrowser() {
+      const counts = {};
+      for (const kind of KIND_NAMES) counts[kind] = (await browser.list(kind)).length;
+      return counts;
+    },
+    moveFromBrowser,
+
     // Everything, as one object for a backup file.
     async exportAll() { await ready; return exportFrom(backend); },
 
@@ -347,8 +444,8 @@
   };
 
   /* ---------- Backup buttons ---------- */
-  // Of the pages that have them (_backup.html, for everyone but the admin;
-  // they load ui.js too). Import opens a file picker, and everything may have
+  // Of the pages that have them (_backup.html for visitors, account.html for
+  // members; they load ui.js too). Import opens a file picker, and everything may have
   // changed after it, so the page starts afresh.
   function wireBackupButtons(exportBtn, importBtn) {
     exportBtn.addEventListener('click', async () => {
@@ -378,7 +475,8 @@
       } catch (err) {
         window.UI.toast(err && err.name === 'QuotaExceededError'
           ? "Couldn't import all of it. This browser's storage is full."
-          : "Couldn't import that file. Is it a leadsheets.dk backup?", true);
+          : err && err.status ? `Couldn't import all of it. ${err.message}`
+            : "Couldn't import that file. Is it a leadsheets.dk backup?", true);
       }
     });
   }

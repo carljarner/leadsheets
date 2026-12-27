@@ -5,8 +5,11 @@ description: How to run and verify leadsheets.dk locally (uvicorn + headless Chr
 
 # Verifying Lead Sheets changes
 
-No test suite. Verification = run the app and drive its pages in headless
-Chromium, collecting console errors and `pageerror` events.
+Verification = run the app and drive its pages in headless Chromium,
+collecting console errors and `pageerror` events. Only the accounts have tests:
+run `tests/run.sh` as well when a change touches logging in, who sees what, or
+how things are saved (`SHOTS=<folder> tests/run.sh browser` saves pictures of the
+account pages).
 
 ## Run
 
@@ -18,7 +21,7 @@ ADMIN_PASSWORD=a SESSION_SECRET=s API_TOKEN=t \
 
 - No `.venv`? `python3 -m venv .venv && .venv/bin/pip install -r requirements.txt`.
 - Data is `./data` (gitignored). For real sheets first run
-  `rsync -a web-1:/srv/leadsheets/data/ data/`. Local saves only touch
+  `rsync -a --exclude accounts web-1:/srv/leadsheets/data/ data/`. Local saves only touch
   `./data`, never the live site.
 - Stop it afterwards (`pkill -f 'uvicorn app:app --port 10001'`). In a script, wait for the
   tests by their own PIDs: a bare `wait` also waits for the server.
@@ -37,14 +40,16 @@ const errors = [];
 page.on('pageerror', e => errors.push(`${page.url()} ${e.message}`));
 page.on('console', m => { if (m.type() === 'error') errors.push(`${page.url()} ${m.text()}`); });
 // Log in for real: the form is plain, the session is a cookie.
-await page.goto('http://127.0.0.1:10001/login');
+await page.goto('http://127.0.0.1:10001/login/admin');
 await page.fill('input[name=password]', 'a');
-await Promise.all([page.waitForURL('**/sheets'), page.click('button[type=submit]')]);
+await Promise.all([page.waitForURL('**/sheets'), page.click('main button[type=submit]')]);
 ```
 
 Check each role that the change touches: **visitor** (a fresh context, no
 login) and **admin** (`a`). Visitors' sheets live in that
-context's localStorage, the admin's in `./data/users/admin/`.
+context's localStorage, the admin's in `./data/users/admin/`. A **member** only
+exists with `DATA_KEY` and `SIGNUPS=open` set (`CLAUDE.md`, local development);
+the mail with the code is printed by the app.
 
 ## Pages
 

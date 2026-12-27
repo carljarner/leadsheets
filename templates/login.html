@@ -6,7 +6,7 @@
 {% block content %}
 <div class="login-wrap">
   <div class="login-card">
-    <form method="post" action="/login">
+    <form method="post" action="/login/admin">
       <h1>leadsheets.dk</h1>
       {% if error %}<p class="error">{{ error }}</p>{% endif %}
       <input type="password" name="password" placeholder="Password" autofocus />

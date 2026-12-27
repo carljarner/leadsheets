@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{# A small card and nothing else: the login pages (routes/account.py). #}
+{% block head %}<meta name="robots" content="noindex, nofollow" />{% endblock %}
+{% block page_nav %}{% endblock %}
+{% block content %}
+<div class="login-wrap">
+  <div class="login-card login-card--member">
+    {% block card %}{% endblock %}
+  </div>
+</div>
+{% endblock %}

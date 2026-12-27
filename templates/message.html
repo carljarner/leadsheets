@@ -1,0 +1,7 @@
+{% extends "_plain_page.html" %}
+{% block title %}{{ heading }}{% endblock %}
+{% block card %}
+<h1>{{ heading }}</h1>
+<p class="muted">{{ text }}</p>
+<p><a class="button-link" href="{{ link[1] }}">{{ link[0] }}</a></p>
+{% endblock %}

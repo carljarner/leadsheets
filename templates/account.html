@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}Account{% endblock %}
+{% block head %}<meta name="robots" content="noindex, nofollow" />{% endblock %}
+{% block container_class %}container--account{% endblock %}
+{% block content %}
+<h1>Account</h1>
+{% if notice %}<p class="account-notice" role="status">{{ notice }}</p>{% endif %}
+
+{% include "_move.html" %}
+
+<div class="top-box top-box--backup account-box">
+  <h2>Username</h2>
+  {% if username_error %}<p class="error" role="alert">{{ username_error }}</p>{% endif %}
+  <form method="post" action="/account/username" class="account-form">
+    <input type="text" name="username" value="{{ username if username is defined else account.username }}" aria-label="Username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="20" />
+    <button type="submit" class="btn-small">Change</button>
+  </form>
+</div>
+
+<div class="top-box top-box--backup account-box">
+  <h2>Email</h2>
+  <p class="muted">You log in with <strong>{{ account.email }}</strong>. To change it, you'll need a code from this address, and then one from the new.</p>
+  {% if email_error %}<p class="error" role="alert">{{ email_error }}</p>{% endif %}
+  <form method="post" action="/account/email" class="account-form">
+    <input type="text" name="email" value="{{ email or '' }}" placeholder="New email" aria-label="New email" inputmode="email" autocomplete="email" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="254" />
+    <button type="submit" class="btn-small">Change</button>
+  </form>
+</div>
+
+<div class="top-box top-box--backup account-box">
+  <h2>Logged in</h2>
+  <p class="muted">You stay logged in for {{ session_days }} days after your last visit, on each device. Lost one, or used someone else's? Log out everywhere, also here.</p>
+  <form method="post" action="/account/logout-everywhere" class="backup-actions account-form">
+    <button type="submit" class="btn-small">Log out everywhere</button>
+  </form>
+</div>
+
+<div class="top-box top-box--backup account-box">
+  <h2>Backup</h2>
+  <p class="muted">Your songs, lead sheets, lyrics and setlists are saved in your account ({{ '%.1f'|format(megabytes) }} of {{ most_megabytes }} MB). Export a copy of all of it, or import one.</p>
+  <div class="backup-actions">
+    <button type="button" id="backup-export" class="btn-small">Export backup</button>
+    <button type="button" id="backup-import" class="btn-small">Import</button>
+  </div>
+</div>
+
+<p class="muted"><a href="/privacy">How your data is handled</a></p>
+
+<div class="account-delete">
+  {% if delete_error %}<p class="error" role="alert">{{ delete_error }}</p>{% endif %}
+  <button type="button" id="account-delete" class="danger btn-small">Delete account</button>
+</div>
+
+<div id="delete-modal" class="modal-overlay" hidden>
+  <form method="post" action="/account/delete" class="modal-box modal-box--centered modal-box--confirm" role="dialog" aria-modal="true" aria-labelledby="delete-text" aria-describedby="delete-detail">
+    <p id="delete-text">Delete your account?</p>
+    <p id="delete-detail" class="muted confirm-detail">Everything in it is deleted for good. Export a backup first if you want to keep it. You'll get a code by email to confirm with.</p>
+    <div class="modal-actions">
+      <button type="button" class="btn-small modal-cancel">Cancel</button>
+      <button type="submit" id="delete-ok" class="danger btn-small">Go on</button>
+    </div>
+  </form>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="{{ static('ui.js') }}"></script>
+<script src="{{ static('user-store.js') }}"></script>
+<script src="{{ static('account.js') }}"></script>
+{% endblock %}

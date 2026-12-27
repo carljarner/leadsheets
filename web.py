@@ -14,6 +14,7 @@ from fastapi import HTTPException, Request
 from fastapi.responses import JSONResponse, Response
 from fastapi.templating import Jinja2Templates
 
+import accounts
 from errors import NotFound, Refused
 from user_store import ADMIN
 
@@ -52,18 +53,56 @@ def is_admin(request: Request) -> bool:
     return role(request) == "admin"
 
 
+# The cookies of a member's login (routes/account.py). The __Host- in front
+# makes browsers refuse one that another address under leadsheets.dk has set. It
+# only works with https.
+SECURE = os.environ.get("SECURE_COOKIES") == "1"
+MEMBER_COOKIE = "__Host-login" if SECURE else "login"
+
+
+def set_cookie(response: Response, name: str, value: str, seconds: int) -> None:
+    response.set_cookie(name, value, max_age=seconds, path="/", secure=SECURE, httponly=True, samesite="lax")
+
+
+def drop_cookie(response: Response, name: str) -> None:
+    response.delete_cookie(name, path="/", secure=SECURE, httponly=True, samesite="lax")
+
+
+def member(request: Request) -> dict | None:
+    """The account that's logged in (accounts.py). None for a visitor, and for
+    the admin, who isn't one."""
+    if not accounts.on() or is_admin(request):
+        return None
+    if not hasattr(request.state, "member"):
+        token = request.cookies.get(MEMBER_COOKIE)
+        account, renewed = accounts.by_session(token) if token else (None, False)
+        request.state.member = account
+        if renewed:
+            request.state.renewed_login = token  # app.py makes the cookie last longer too
+    return request.state.member
+
+
 def owner(request: Request) -> str | None:
-    """Whose own things on the server (user_store.py) the request is about.
-    None for a visitor, who has theirs in the browser. It isn't the same as
-    being the admin, which is about the archive: ask this one for what
-    everyone with a folder has, and is_admin for what only the admin has."""
-    return ADMIN if is_admin(request) else None
+    """Whose own things on the server (user_store.py) the request is about:
+    the admin's or a member's. None for a visitor, who has theirs in the
+    browser. It isn't the same as being the admin, which is about the archive:
+    ask this one for what everyone with a folder has, and is_admin for what
+    only the admin has."""
+    if is_admin(request):
+        return ADMIN
+    account = member(request)
+    return account["id"] if account else None
 
 
 def require_owner(request: Request) -> str:
     user = owner(request)
     if user is None:
-        raise HTTPException(status_code=403, detail="Log in first.")
+        raise HTTPException(status_code=403, detail="You've been logged out. Log in in another tab, then save again.")
+    # The page says whose it is (static/user-store.js). A tab from before
+    # someone else logged in here mustn't save into their account.
+    page_of = request.headers.get("x-leadsheets-user")
+    if page_of != user and (page_of or user != ADMIN):
+        raise HTTPException(status_code=409, detail="Someone else is logged in here now. Reload the page.")
     return user
 
 
@@ -113,11 +152,20 @@ def is_current(name: str, query: str) -> bool:
     return _static_urls.get(name) == f"/static/{name}?{query}"
 
 
-templates = Jinja2Templates(
-    directory="templates",
-    # `on_server`: whether the user's own things are there, not in the browser.
-    context_processors=[lambda request: {"role": role(request), "on_server": owner(request) is not None}],
-)
+def _for_every_page(request: Request) -> dict:
+    user = owner(request)
+    return {
+        "role": role(request),
+        "member": member(request),
+        # Whose own things are on the server; `on_server` is whether anyone's are.
+        "owner": user,
+        "on_server": user is not None,
+        "accounts_on": accounts.on(),
+        "accounts_open": accounts.SIGNUPS == "open",
+    }
+
+
+templates = Jinja2Templates(directory="templates", context_processors=[_for_every_page])
 templates.env.globals["static"] = static_url
 # Pages get their data as {{ value|tojson }}, which is safe inside <script>.
 # Objects keep their keys' order, and nothing is spent on spaces.
@@ -137,11 +185,14 @@ def page(request: Request, name: str, status_code: int = 200, **context) -> Resp
 
 # ── Requests and responses ────────────────────────────────────────────
 
+TOO_LARGE = "That's too large to save."
+
+
 async def read_json(request: Request) -> dict:
     """The JSON object sent along."""
     body = await request.body()
     if len(body) > MAX_BODY:
-        raise Refused("That's too large to save.")
+        raise Refused(TOO_LARGE)
     try:
         doc = json.loads(body)
     except ValueError:

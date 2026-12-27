@@ -1,0 +1,12 @@
+{# What this browser holds from before the account: static/account.js fills in
+   what there is and moves it. `not_now` is where Not now leads, if there is
+   such a button. #}
+<div id="move-box" class="{{ 'top-box top-box--backup account-box' if not not_now }}" hidden>
+  {% if not_now %}<h1>Move your songs?</h1>{% else %}<h2>In this browser</h2>{% endif %}
+  <p class="muted">This browser has <span id="move-what"></span> from before you logged in. Move them to your account, and you'll have them on every device. They're then removed from this browser.</p>
+  <p id="move-status" class="muted" role="status" hidden></p>
+  <div class="backup-actions">
+    <button type="button" id="move-ok" class="btn-small">Move</button>
+    {% if not_now %}<a class="button-link btn-small" id="move-later" href="{{ not_now }}">Not now</a>{% endif %}
+  </div>
+</div>

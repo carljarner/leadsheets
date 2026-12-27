@@ -1,0 +1,33 @@
+#!/bin/bash
+# The nightly backup of the members' accounts, on web-1 as
+# /usr/local/bin/backup-accounts (README, "Accounts").
+#
+# Apart from the backup of the rest of /srv, which keeps snapshots for a year:
+# someone who deletes their account is promised that it's gone from the backups
+# within 40 days. So this one has a restic repository of its own, keeps 28 days,
+# and throws away what's older completely (--max-unused 0).
+set -euo pipefail
+ENV_FILE=${ENV_FILE:-/root/.restic-accounts-env}  # RESTIC_REPOSITORY and RESTIC_PASSWORD, and the keys for it
+ACCOUNTS=${ACCOUNTS:-/srv/leadsheets/data/accounts}
+. "$ENV_FILE"
+
+[ -e "$ACCOUNTS/accounts.db" ] || { echo "No accounts yet."; exit 0; }
+
+# The database is copied by SQLite itself. The file could be caught in the
+# middle of a change.
+umask 077
+python3 - "$ACCOUNTS" <<'PY'
+import os, sqlite3, sys
+folder = sys.argv[1]
+target = os.path.join(folder, "accounts.copy.db")
+if os.path.exists(target):
+    os.remove(target)
+source, copy = sqlite3.connect(os.path.join(folder, "accounts.db"), timeout=30), sqlite3.connect(target)
+source.backup(copy)
+copy.close(); source.close()
+PY
+trap 'rm -f "$ACCOUNTS/accounts.copy.db"' EXIT
+
+restic backup "$ACCOUNTS" --tag accounts --exclude "$ACCOUNTS/accounts.db" --exclude "$ACCOUNTS/accounts.db-journal"
+restic forget --tag accounts --keep-within 28d --prune --max-unused 0
+restic check

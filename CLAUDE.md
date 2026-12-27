@@ -1,8 +1,9 @@
 # leadsheets.dk
 
 A lead sheet editor and setlist tool at leadsheets.dk, split out of the
-James Band intern app. The tool is public with no login; the admin's archive
-of sheets is private. README.md describes what each page does for a person;
+James Band intern app. The tool is public and works without a login; people can
+make an account to have their things on every device (once it's turned on, see
+`accounts.md`). The admin's archive of sheets is private. README.md describes what each page does for a person;
 this file holds the internals. Per-area detail is in `.claude/rules/`, which
 loads when you touch the matching files. The shared context for all of
 Carl's repos (web-1, deploys, the repos that depend on this one) is in
@@ -16,7 +17,9 @@ Carl's repos (web-1, deploys, the repos that depend on this one) is in
   quietly. Check for known holes with `uvx pip-audit -r requirements.txt`;
   after an update, compare what the old and new versions answer, run
   `/verify`, and import/refresh a sheet from a local James Band.
-- No test suite and no linter. A change is checked by running the app and
+- No linter, and tests only for the accounts: **`tests/run.sh`** (under a
+  minute) checks that nobody gets at anybody else's things. Run it after any
+  change to who may see or save what. The rest is checked by running the app and
   loading its pages in headless Chromium (`/verify`); console errors and
   `pageerror` events are the main regression signal.
 - Runs on web-1 under Coolify from the `Dockerfile`, port 10000.
@@ -44,8 +47,8 @@ Carl's repos (web-1, deploys, the repos that depend on this one) is in
   server (`require_view`, `require_admin`), never only in the page.
 - **"Is the admin" and "has things on the server" are two questions**
   (`web.is_admin` and `web.owner`; `role` and `on_server` in templates;
-  `store.hasArchive` and `store.onServer` in JS). Today both are only true
-  for the admin, but accounts are coming. The archive, Arrangements and share
+  `store.hasArchive` and `store.onServer` in JS). A member has only the
+  second. The archive, Arrangements and share
   links are found by an id alone and are the admin's: never touch them for
   another owner, whose record may have the same id.
 - **Data goes into a page as `{{ value|tojson }}`**, which is safe inside
@@ -71,6 +74,7 @@ Carl's repos (web-1, deploys, the repos that depend on this one) is in
 | Repertoire, how songs, sheets and lyrics connect, the sectioned pages | `repertoire.py`, `static/library.js`, `library.css`, `repertoire.js`, `keys.js`, `ui.js`, `templates/repertoire.html`, `sheets.html`, `lyrics.html` | `library.md` |
 | Lyrics editor and PDF | `lyrics.py`, `lyrics_pdf.py`, `static/lyrics-editor.js`, `lyrics-render.js`, `templates/lyrics_editor.html` | `lyrics.md` |
 | Arrangements (sheet music per song) | `arrangements.py`, `static/arrangements.js`, `templates/arrangements.html` | `arrangements.md` |
+| Members' accounts: login by mail, encryption, deleting, privacy, tests | `accounts.py`, `vault.py`, `mail.py`, `manage.py`, `routes/account.py`, `static/account.js`, `templates/account.html`, `_plain_page.html` and the pages that extend it, `privacy.html`, `scripts/backup-accounts`, `tests/` | `accounts.md` |
 | Key helpers | `keys.py`, `static/keys.js` (the same helpers twice, keep them in step) | none |
 
 ## Hosting & data flow
@@ -88,29 +92,40 @@ Carl's repos (web-1, deploys, the repos that depend on this one) is in
   - `arrangements/<sheet_id>/index.json` + `<file_id>.<ext>` (under the
     song's id while it has no lead sheet).
   - `shares.json`: share-link tokens.
+  - `accounts/`: the members' (SQLite and sealed files, `accounts.md`), and
+    `deleted-accounts.json`.
 - Env vars (all in Coolify): `ADMIN_PASSWORD`, `SESSION_SECRET`, `API_TOKEN`
   (one per consumer; James Band holds one), `DATA_DIR=/data`,
-  `SECURE_COOKIES=1`. Password and token vars are comma-separated lists.
+  `SECURE_COOKIES=1`. Password and token vars are comma-separated lists. For
+  accounts: `DATA_KEY`, `SIGNUPS`, `INVITE_CODE`, `MAIL_API_KEY`,
+  `MAIL_PROJECT_ID` (README has the table).
 - Local development (port 10001, so it can run beside James Band on 10000):
   ```bash
-  rsync -a web-1:/srv/leadsheets/data/ data/      # optional: real data
+  # optional: real data, but never the members'
+  rsync -a --exclude accounts web-1:/srv/leadsheets/data/ data/
   python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
   ADMIN_PASSWORD=a SESSION_SECRET=s API_TOKEN=t \
     .venv/bin/uvicorn app:app --reload --port 10001
   ```
+  With accounts, add `DATA_KEY=<64 hex characters> SIGNUPS=open
+  SITE_URL=http://127.0.0.1:10001`. The mails are then printed.
 
 ## Access
 
 | Who | How | Sees | Writes |
 | --- | --- | --- | --- |
 | Visitor | nothing | the editor, their own repertoire, sheets, lyrics and setlists (in their browser) | only their browser |
-| Admin | `ADMIN_PASSWORD` at `/login` | everything | the archive, versions, setlists, repertoire and lyrics on the server, Arrangements, share links |
+| Member | a mailed link or code at `/login` | the same as a visitor, but their own things are on the server | only their own folder (`accounts.md`) |
+| Admin | `ADMIN_PASSWORD` at `/login/admin` | everything but what members have | the archive, versions, setlists, repertoire and lyrics on the server, Arrangements, share links |
 | Share link | `/gig/<token>` | one setlist with its notes, its charts, their Arrangements files and their lyrics (in live mode and as a PDF) | nothing |
 | Another site | `Authorization: Bearer <API_TOKEN>` | `/api/sheets`, `/api/sheets/{id}` | nothing |
 
-`/login` is linked from nowhere and sent with `noindex`. Sessions last 90
-days (Starlette signed cookie). Roles live in `request.session["role"]`. Ten
-wrong passwords from an IP address close `/login` to it for 15 minutes.
+`/login/admin` is linked from nowhere (while there are no accounts `/login`
+shows it too) and sent with `noindex`. The admin's session lasts 90 days
+(Starlette signed cookie, `request.session["role"]`), a member's 90 days from
+the last visit (a cookie of its own, kept in the database so it can be ended).
+Ten wrong passwords from an IP address close the admin's login to it for 15
+minutes.
 
 ## Shared UI
 
@@ -152,7 +167,5 @@ wrong passwords from an IP address close `/login` to it for 15 minutes.
 ## Known issues
 
 - Visitors' sheets are only in their browser; Safari drops them after 7 days
-  without a visit. Export backup / Import is the answer for now. Friend
-  accounts (per-user folders under `users/`) are planned; records already
-  carry random ids and `updated_at` so the upload can merge.
+  without a visit. An account or Export backup / Import is the answer.
 - Last save wins everywhere; there is no conflict detection.
